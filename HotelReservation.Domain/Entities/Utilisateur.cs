@@ -2,8 +2,8 @@
 
 public abstract class Utilisateur
 {
-    public Guid Id { get; set; }
-    public string Email { get; set; } = string.Empty;
-    public string MotDePasseHash { get; set; } = string.Empty;
-    public bool EstActif { get; set; } = true;
+    public Guid Id { get; protected set; } = Guid.NewGuid();
+    public string Email { get; protected set; } = string.Empty;
+    public string MotDePasseHash { get; protected set; } = string.Empty;
+    public bool EstActif { get; protected set; } = true;
 }
