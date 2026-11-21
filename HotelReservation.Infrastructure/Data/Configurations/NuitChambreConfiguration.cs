@@ -19,7 +19,7 @@ public class NuitChambreConfiguration : IEntityTypeConfiguration<NuitChambre>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(n => n.Reservation)
-            .WithMany(r => r.Nuits)
+            .WithMany(r => r.NuitsChambres)
             .HasForeignKey(n => n.ReservationId)
             .OnDelete(DeleteBehavior.SetNull);
     }
