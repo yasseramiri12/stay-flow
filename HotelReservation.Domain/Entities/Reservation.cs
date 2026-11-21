@@ -21,6 +21,8 @@ public class Reservation
     
     public ICollection<Paiement> Paiements { get; private set; } = new List<Paiement>();
     
+    public ICollection<NuitChambre> NuitsChambres { get; private set; } = new List<NuitChambre>();
+    
     private Reservation() { }
     
     public Reservation(Guid clientId, DateTime dateArrivee, DateTime dateDepart, int nbPersonnes, decimal montantTotal)
