@@ -11,7 +11,7 @@ public class StrategieWeekEnd : IStrategieTarifaire
         _regle = regle;
     }
     
-    public decimal Calculer(ContexteTarif contexte)
+    public decimal CalculerPrix(ContexteTarif contexte)
     {
         var jour = contexte.DateNuit.DayOfWeek;
         var estWeekEnd = jour == DayOfWeek.Friday || jour == DayOfWeek.Saturday;
