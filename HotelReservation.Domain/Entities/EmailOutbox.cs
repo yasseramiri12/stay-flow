@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Enum;
+using HotelReservation.Domain.Enum;
 
 namespace HotelReservation.Domain.Entities;
 
@@ -63,5 +63,28 @@ public class EmailOutbox
             throw new InvalidOperationException("Nombre maximal de tentatives atteint.");
 
         Statut = StatutEnvoi.EnAttente;
+    }
+
+    internal static EmailOutbox Reconstituer(
+        Guid id,
+        string destinataire,
+        string sujet,
+        string corps,
+        StatutEnvoi statut,
+        int tentatives,
+        DateTime? dateEnvoi,
+        Guid reservationId)
+    {
+        return new EmailOutbox
+        {
+            Id = id,
+            Destinataire = destinataire,
+            Sujet = sujet,
+            Corps = corps,
+            Statut = statut,
+            Tentatives = tentatives,
+            DateEnvoi = dateEnvoi,
+            ReservationId = reservationId
+        };
     }
 }

@@ -1,6 +1,6 @@
-﻿namespace HotelReservation.Application;
+namespace HotelReservation.Application.Tarification;
 
 public interface IStrategieTarifaire
 {
-    decimal CalculerPrix(ContexteTarif contexte);
+    decimal Calculer(ContexteTarif contexte);
 }

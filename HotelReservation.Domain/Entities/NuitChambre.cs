@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Enum;
+using HotelReservation.Domain.Enum;
 
 namespace HotelReservation.Domain.Entities;
 
@@ -67,5 +67,30 @@ public class NuitChambre
                 $"Impossible de bloquer une nuit qui n'est pas libre. État actuel : {Etat}.");
 
         Etat = EtatNuit.Bloquee;
+    }
+
+    internal static NuitChambre Reconstituer(
+        Guid id,
+        DateTime date,
+        EtatNuit etat,
+        decimal prixApplique,
+        Guid chambreId,
+        Guid? reservationId,
+        Chambre? chambre = null)
+    {
+        var nuit = new NuitChambre
+        {
+            Id = id,
+            Date = date,
+            Etat = etat,
+            PrixApplique = prixApplique,
+            ChambreId = chambreId,
+            ReservationId = reservationId
+        };
+        if (chambre is not null)
+        {
+            nuit.Chambre = chambre;
+        }
+        return nuit;
     }
 }

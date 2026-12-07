@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Entities;
+using HotelReservation.Domain.Entities;
 
 namespace HotelReservation.Application.Tarification;
 
@@ -36,7 +36,7 @@ public class MoteurTarification
         {
             var strategie = FabriqueStrategies.Creer(regle);
             var contexte = new ContexteTarif(nuit, dateReservation, pointsFidelite, prix);
-            prix = strategie.CalculerPrix(contexte);
+            prix = strategie.Calculer(contexte);
         }
 
         return Math.Round(prix, 2, MidpointRounding.AwayFromZero);

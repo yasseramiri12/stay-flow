@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Enum;
+using HotelReservation.Domain.Enum;
 
 namespace HotelReservation.Domain.Entities;
 
@@ -33,5 +33,26 @@ public class Alerte
     public void MarquerCommeLue()
     {
         EstLue = true;
+    }
+
+    internal static Alerte Reconstituer(
+        Guid id,
+        TypeAlerte type,
+        string message,
+        Severite severite,
+        bool estLue,
+        DateTime dateCreation,
+        Guid reservationId)
+    {
+        return new Alerte
+        {
+            Id = id,
+            Type = type,
+            Message = message,
+            Severite = severite,
+            EstLue = estLue,
+            DateCreation = dateCreation,
+            ReservationId = reservationId
+        };
     }
 }

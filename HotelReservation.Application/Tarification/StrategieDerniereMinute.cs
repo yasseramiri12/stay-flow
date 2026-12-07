@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Entities;
+using HotelReservation.Domain.Entities;
 
 namespace HotelReservation.Application.Tarification;
 
@@ -12,7 +12,7 @@ public class StrategieDerniereMinute : IStrategieTarifaire
         _regle = regle;
     }
     
-    public decimal CalculerPrix(ContexteTarif contexte)
+    public decimal Calculer(ContexteTarif contexte)
     {
         if (!_regle.EstApplicable(contexte.DateNuit))
         {

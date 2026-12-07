@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Enum;
+using HotelReservation.Domain.Enum;
 
 namespace HotelReservation.Domain.Entities;
 
@@ -44,5 +44,24 @@ public class Paiement
                 $"Impossible de rembourser un paiement au statut {Statut}.");
 
         Statut = StatutPaiement.Rembourse;
+    }
+
+    internal static Paiement Reconstituer(
+        Guid id,
+        decimal montant,
+        ModePaiement modePaiement,
+        StatutPaiement statut,
+        DateTime datePaiement,
+        Guid reservationId)
+    {
+        return new Paiement
+        {
+            Id = id,
+            Montant = montant,
+            ModePaiement = modePaiement,
+            Statut = statut,
+            DatePaiement = datePaiement,
+            ReservationId = reservationId
+        };
     }
 }
