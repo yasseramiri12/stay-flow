@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Enum;
+using HotelReservation.Domain.Enum;
 
 namespace HotelReservation.Domain.Entities;
 
@@ -27,7 +27,10 @@ public class Reservation
     
     public Reservation(Guid clientId, DateTime dateArrivee, DateTime dateDepart, int nbPersonnes, decimal montantTotal)
     {
-        if (dateDepart <= dateArrivee)
+        var arrivee = dateArrivee.Date;
+        var depart = dateDepart.Date;
+
+        if (depart <= arrivee)
             throw new ArgumentException("La date de départ doit être après la date d'arrivée.");
         if (nbPersonnes <= 0)
             throw new ArgumentException("Le nombre de personnes doit être supérieur à zéro.");
@@ -37,8 +40,8 @@ public class Reservation
         Id = Guid.NewGuid();
         Reference = GenerateReference();
         ClientId = clientId;
-        DateArrivee = dateArrivee;
-        DateDepart = dateDepart;
+        DateArrivee = arrivee;
+        DateDepart = depart;
         NbPersonnes = nbPersonnes;
         MontantTotal = montantTotal;
     }
@@ -59,6 +62,12 @@ public class Reservation
             throw new InvalidOperationException(
                 $"Impossible d'annuler une réservation au statut {Statut}.");
         }
+
+        foreach (var nuit in NuitsChambres)
+        {
+            nuit.Liberer();
+        }
+
         Statut = StatutReservation.Annulee;
     }
     
@@ -80,6 +89,19 @@ public class Reservation
         Statut = StatutReservation.Terminee;
     }
 
+    public void AssignerEmploye(Guid employeId)
+    {
+        EmployeId = employeId;
+    }
+
+    public void DefinirJetonQr(string jeton)
+    {
+        if (string.IsNullOrWhiteSpace(jeton))
+            throw new ArgumentException("Le jeton QR est obligatoire.");
+
+        JetonQr = jeton;
+    }
+
     public decimal CalculerSolde()
     {
         decimal totalPaye = 0;
@@ -97,5 +119,52 @@ public class Reservation
     private static string GenerateReference()
     {
         return $"RES-{DateTime.UtcNow:yyyy}-{Guid.NewGuid().ToString("N")[..6].ToUpper()}";
+    }
+
+    internal static Reservation Reconstituer(
+        Guid id,
+        string reference,
+        DateTime dateArrivee,
+        DateTime dateDepart,
+        int nbPersonnes,
+        StatutReservation statut,
+        decimal montantTotal,
+        string jetonQr,
+        Guid clientId,
+        Guid? employeId,
+        IEnumerable<NuitChambre>? nuits = null,
+        IEnumerable<Paiement>? paiements = null)
+    {
+        var reservation = new Reservation
+        {
+            Id = id,
+            Reference = reference,
+            DateArrivee = dateArrivee,
+            DateDepart = dateDepart,
+            NbPersonnes = nbPersonnes,
+            Statut = statut,
+            MontantTotal = montantTotal,
+            JetonQr = jetonQr,
+            ClientId = clientId,
+            EmployeId = employeId
+        };
+
+        if (nuits is not null)
+        {
+            foreach (var nuit in nuits)
+            {
+                reservation.NuitsChambres.Add(nuit);
+            }
+        }
+
+        if (paiements is not null)
+        {
+            foreach (var paiement in paiements)
+            {
+                reservation.Paiements.Add(paiement);
+            }
+        }
+
+        return reservation;
     }
 }

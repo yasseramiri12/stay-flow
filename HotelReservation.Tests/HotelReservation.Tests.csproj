@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -18,9 +18,10 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\HotelReservation.Application\HotelReservation.Application.csproj" />
-    <ProjectReference Include="..\HotelReservation.Domain\HotelReservation.Domain.csproj" />
-  </ItemGroup>
+    <ItemGroup>
+      <ProjectReference Include="..\HotelReservation.Application\HotelReservation.Application.csproj" />
+      <ProjectReference Include="..\HotelReservation.Domain\HotelReservation.Domain.csproj" />
+      <ProjectReference Include="..\HotelReservation.Infrastructure\HotelReservation.Infrastructure.csproj" />
+    </ItemGroup>
 
 </Project>

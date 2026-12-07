@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Enum;
+using HotelReservation.Domain.Enum;
 
 namespace HotelReservation.Domain.Entities;
 
@@ -19,5 +19,35 @@ public class Employe : Utilisateur
         DateEmbauche = dateEmbauche;
         Email = email;
         MotDePasseHash = motDePasseHash;
+    }
+
+    public void Modifier(string poste, RoleEmploye role)
+    {
+        if (string.IsNullOrWhiteSpace(poste))
+            throw new ArgumentException("Le poste est obligatoire.");
+
+        Poste = poste;
+        Role = role;
+    }
+
+    internal static Employe Reconstituer(
+        Guid id,
+        string email,
+        string motDePasseHash,
+        bool estActif,
+        string poste,
+        RoleEmploye role,
+        DateTime dateEmbauche)
+    {
+        return new Employe
+        {
+            Id = id,
+            Email = email,
+            MotDePasseHash = motDePasseHash,
+            EstActif = estActif,
+            Poste = poste,
+            Role = role,
+            DateEmbauche = dateEmbauche
+        };
     }
 }

@@ -1,4 +1,4 @@
-﻿namespace HotelReservation.Application;
+namespace HotelReservation.Application.Tarification;
 
 public record ContexteTarif(
     DateTime DateNuit,

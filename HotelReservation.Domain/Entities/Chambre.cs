@@ -1,4 +1,4 @@
-﻿using HotelReservation.Domain.Enum;
+using HotelReservation.Domain.Enum;
 
 namespace HotelReservation.Domain.Entities;
 
@@ -18,7 +18,7 @@ public class Chambre
     public Chambre(string numero, int etage, Guid typeChambreId)
     {
         if (etage < 0)
-            throw new ArgumentException("L'étage de la chambre doit être supérieur à zéro.");
+            throw new ArgumentException("L'étage ne peut pas être négatif.");
         if (string.IsNullOrWhiteSpace(numero))
             throw new ArgumentException("Le numéro de la chambre est obligatoire.");
         Id = Guid.NewGuid();
@@ -61,5 +61,34 @@ public class Chambre
                 $"Impossible de mettre une chambre hors service si elle est occupée. Statut actuel : {Statut}.");
 
         Statut = StatutChambre.HorsService;
+    }
+
+    public void Modifier(string numero, int etage, Guid typeChambreId)
+    {
+        if (etage < 0)
+            throw new ArgumentException("L'étage de la chambre doit être supérieur ou égal à zéro.");
+        if (string.IsNullOrWhiteSpace(numero))
+            throw new ArgumentException("Le numéro de la chambre est obligatoire.");
+
+        Numero = numero;
+        Etage = etage;
+        TypeChambreId = typeChambreId;
+    }
+
+    internal static Chambre Reconstituer(
+        Guid id,
+        string numero,
+        int etage,
+        StatutChambre statut,
+        Guid typeChambreId)
+    {
+        return new Chambre
+        {
+            Id = id,
+            Numero = numero,
+            Etage = etage,
+            Statut = statut,
+            TypeChambreId = typeChambreId
+        };
     }
 }

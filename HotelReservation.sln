@@ -1,7 +1,5 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelReservation", "HotelReservation\HotelReservation.csproj", "{ADC791BC-1C93-4ECA-838C-D55BFBE968B0}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelReservation.Domain", "HotelReservation.Domain\HotelReservation.Domain.csproj", "{4EEB5C07-2E63-4FBD-8DE5-8972C9477E04}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelReservation.Application", "HotelReservation.Application\HotelReservation.Application.csproj", "{F41273BD-DC7E-4035-94A9-D07C5B5F5AA5}"
@@ -18,10 +16,6 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{ADC791BC-1C93-4ECA-838C-D55BFBE968B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{ADC791BC-1C93-4ECA-838C-D55BFBE968B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{ADC791BC-1C93-4ECA-838C-D55BFBE968B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{ADC791BC-1C93-4ECA-838C-D55BFBE968B0}.Release|Any CPU.Build.0 = Release|Any CPU
 		{4EEB5C07-2E63-4FBD-8DE5-8972C9477E04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{4EEB5C07-2E63-4FBD-8DE5-8972C9477E04}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4EEB5C07-2E63-4FBD-8DE5-8972C9477E04}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -42,5 +36,8 @@ Global
 		{C96783E4-E7E7-453D-817C-5C3437F9B3AE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C96783E4-E7E7-453D-817C-5C3437F9B3AE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C96783E4-E7E7-453D-817C-5C3437F9B3AE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
 	EndGlobalSection
 EndGlobal

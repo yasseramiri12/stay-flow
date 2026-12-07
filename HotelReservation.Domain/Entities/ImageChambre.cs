@@ -1,4 +1,4 @@
-﻿namespace HotelReservation.Domain.Entities;
+namespace HotelReservation.Domain.Entities;
 
 public class ImageChambre
 {
@@ -22,6 +22,17 @@ public class ImageChambre
         Url = url;
         Ordre = ordre;
         TypeChambreId = typeChambreId;
+    }
+
+    internal static ImageChambre Reconstituer(Guid id, string url, int ordre, Guid typeChambreId)
+    {
+        return new ImageChambre
+        {
+            Id = id,
+            Url = url,
+            Ordre = ordre,
+            TypeChambreId = typeChambreId
+        };
     }
 }
     
