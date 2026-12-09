@@ -1,3 +1,4 @@
+using HotelReservation.Application.Abstractions;
 using HotelReservation.Application.Gestion;
 using HotelReservation.Application.Queries;
 using HotelReservation.Web.Models.Api;
@@ -16,24 +17,31 @@ public sealed class GestionApiController : ControllerBase
     private readonly GestionClientsService _clients;
     private readonly GestionEmployesService _employes;
     private readonly HotelQueryService _queries;
+    private readonly IReservationRepository _reservations;
+    private readonly IPaiementRepository _paiements;
 
     public GestionApiController(
         GestionTypesChambreService types,
         GestionChambresService chambres,
         GestionClientsService clients,
         GestionEmployesService employes,
-        HotelQueryService queries)
+        HotelQueryService queries,
+        IReservationRepository reservations,
+        IPaiementRepository paiements)
     {
         _types = types;
         _chambres = chambres;
         _clients = clients;
         _employes = employes;
         _queries = queries;
+        _reservations = reservations;
+        _paiements = paiements;
     }
 
     // --- Types de chambre & Règles tarifaires ---
 
     [HttpGet("types-chambre")]
+    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<List<TypeChambreDto>>> ListerTypes(CancellationToken ct)
     {
         var list = await _types.ListerAsync(ct);
@@ -66,6 +74,17 @@ public sealed class GestionApiController : ControllerBase
         return NoContent();
     }
 
+    [HttpGet("regles")]
+    [Authorize(Roles = "Receptionniste,Admin")]
+    public async Task<ActionResult<List<RegleTarifaireDto>>> ListerRegles(CancellationToken ct)
+    {
+        var types = await _types.ListerAsync(ct);
+        var regles = types.SelectMany(t => t.ReglesTarifaires)
+            .Select(r => new RegleTarifaireDto(r.Id, r.Nom, r.Type, r.Coefficient, r.DateDebut, r.DateFin, r.TypeChambreId))
+            .ToList();
+        return Ok(regles);
+    }
+
     [HttpPost("types-chambre/{typeId:guid}/regles")]
     public async Task<ActionResult<RegleTarifaireDto>> AjouterRegle(
         Guid typeId, [FromBody] CreerRegleTarifaireRequest req, CancellationToken ct)
@@ -93,6 +112,7 @@ public sealed class GestionApiController : ControllerBase
     // --- Chambres & Disponibilités ---
 
     [HttpGet("chambres")]
+    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<List<ChambreDto>>> ListerChambres(CancellationToken ct)
     {
         var list = await _chambres.ListerAsync(ct);
@@ -241,9 +261,27 @@ public sealed class GestionApiController : ControllerBase
         return NoContent();
     }
 
-    // --- Tableau de bord ---
+    // --- Paiements & Tableau de bord ---
+
+    [HttpGet("paiements")]
+    [Authorize(Roles = "Receptionniste,Admin")]
+    public async Task<ActionResult<List<PaiementListeDto>>> ListerPaiements(CancellationToken ct)
+    {
+        var reservations = await _reservations.RechercherAsync(ct: ct);
+        var result = new List<PaiementListeDto>();
+        foreach (var r in reservations)
+        {
+            var paiements = await _paiements.ListerParReservationAsync(r.Id, ct);
+            foreach (var p in paiements)
+            {
+                result.Add(new PaiementListeDto(p.Id, r.Id, r.Reference, p.Montant, p.ModePaiement, p.Statut, p.DatePaiement));
+            }
+        }
+        return Ok(result.OrderByDescending(p => p.DatePaiement).ToList());
+    }
 
     [HttpGet("tableau-de-bord")]
+    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<TableauDeBordDto>> TableauDeBord(CancellationToken ct)
     {
         var dto = await _queries.ObtenirTableauDeBordAsync(ct: ct);

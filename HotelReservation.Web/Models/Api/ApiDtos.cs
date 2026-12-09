@@ -69,6 +69,10 @@ public record ModifierChambreRequest(string Numero, int Etage, Guid TypeChambreI
 public record ChambreDto(Guid Id, string Numero, int Etage, StatutChambre Statut, Guid TypeChambreId);
 public record NuitActionRequest(DateTime Date);
 
+public record PlanningNuitDto(Guid Id, DateTime Date, EtatNuit Etat, decimal PrixApplique, Guid ChambreId, Guid? ReservationId);
+public record PlanningChambreDto(Guid ChambreId, string Numero, int Etage, StatutChambre Statut, Guid TypeChambreId, IReadOnlyList<PlanningNuitDto> Nuits);
+public record PaiementListeDto(Guid Id, Guid ReservationId, string ReservationReference, decimal Montant, ModePaiement ModePaiement, StatutPaiement Statut, DateTime DatePaiement);
+
 public record ClientDto(Guid Id, string Email, bool EstActif, string Nom, string Prenom, string Telephone, string Pays, int PointsFidelite);
 public record ModifierClientRequest(string Nom, string Prenom, string Telephone, string Pays);
 public record AjouterPointsRequest(int Points);

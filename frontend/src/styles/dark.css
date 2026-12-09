@@ -1,0 +1,11 @@
+.theme-toggle{display:flex;align-items:center;gap:7px;background:transparent;border:0;color:var(--ink);font-size:11px;cursor:pointer}
+[data-theme='dark'] body,[data-theme='dark'] .shell,[data-theme='dark'] .public-page,[data-theme='dark'] .content{background:var(--canvas);color:var(--ink)}
+[data-theme='dark'] .sidebar,[data-theme='dark'] .topbar,[data-theme='dark'] .panel,[data-theme='dark'] .public-header,[data-theme='dark'] .booking-bar,[data-theme='dark'] .booking-card,[data-theme='dark'] .preview-controls,[data-theme='dark'] .modal{background:var(--surface);color:var(--ink);border-color:var(--line)}
+[data-theme='dark'] input,[data-theme='dark'] select,[data-theme='dark'] textarea,[data-theme='dark'] table th,[data-theme='dark'] .hotel-switch,[data-theme='dark'] .button-secondary,[data-theme='dark'] .period-button{background:#27372e;color:var(--ink);border-color:var(--line)}
+[data-theme='dark'] p,[data-theme='dark'] small,[data-theme='dark'] .sidebar-link,[data-theme='dark'] .nav-caption,[data-theme='dark'] td{color:var(--muted)}
+[data-theme='dark'] .sidebar-link.active,[data-theme='dark'] .sidebar-help,[data-theme='dark'] .summary-icon.green{background:var(--sage);color:var(--ink)}
+[data-theme='dark'] .intro-section,[data-theme='dark'] .public-rooms,[data-theme='dark'] .public-footer{background:var(--canvas);color:var(--ink)}
+[data-theme='dark'] h1,[data-theme='dark'] h2,[data-theme='dark'] h3,[data-theme='dark'] h4,[data-theme='dark'] label,[data-theme='dark'] strong,[data-theme='dark'] .brand,[data-theme='dark'] .breadcrumbs strong,[data-theme='dark'] .theme-toggle{color:var(--ink)}
+[data-theme='dark'] .help-card,[data-theme='dark'] .workspace,[data-theme='dark'] .button-secondary{background:#27372e;color:var(--ink);border-color:var(--line)}
+[data-theme='dark'] .side-nav a.active{background:#34483b;color:#ecf3ed}
+[data-theme='dark'] .preview-controls label,[data-theme='dark'] .preview-controls select{color:var(--ink)}
