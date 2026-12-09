@@ -1,0 +1,604 @@
+{
+  "info": {
+    "name": "StayFlow - HotelReservation API",
+    "_postman_id": "a7f3e5c1-8d2b-4c6f-9e1a-1234567890ab",
+    "description": "Collection REST API pour HotelReservation (StayFlow). Ordonnée pour le smoke test complet.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://localhost:7001" },
+    { "key": "token", "value": "" },
+    { "key": "staffToken", "value": "" },
+    { "key": "clientId", "value": "" },
+    { "key": "typeChambreId", "value": "" },
+    { "key": "chambreId", "value": "" },
+    { "key": "reservationId", "value": "" },
+    { "key": "montantTotal", "value": "200" },
+    { "key": "paiementId", "value": "" },
+    { "key": "alerteId", "value": "" },
+    { "key": "regleId", "value": "" },
+    { "key": "employeId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "01 - Login Admin (Seeded)",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.collectionVariables.set('token', json.token);",
+                  "  pm.collectionVariables.set('staffToken', json.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@stayflow.local\",\n  \"motDePasse\": \"Admin123!\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Room Types",
+      "item": [
+        {
+          "name": "Get Types de Chambre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const list = pm.response.json();",
+                  "  if (list.length > 0) {",
+                  "    pm.collectionVariables.set('typeChambreId', list[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/types-chambre"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Availability",
+      "item": [
+        {
+          "name": "Search Disponibilites",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/disponibilites?arrivee=2026-12-15&depart=2026-12-17&personnes=2&pointsFidelite=0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Register Client",
+      "item": [
+        {
+          "name": "Register Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.collectionVariables.set('token', json.token);",
+                  "  pm.collectionVariables.set('clientId', json.utilisateurId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Dupont\",\n  \"prenom\": \"Jean\",\n  \"email\": \"jean.dupont@example.com\",\n  \"motDePasse\": \"Client123!\",\n  \"telephone\": \"0601020304\",\n  \"pays\": \"France\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Login Client",
+      "item": [
+        {
+          "name": "Login Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.collectionVariables.set('token', json.token);",
+                  "  pm.collectionVariables.set('clientId', json.utilisateurId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jean.dupont@example.com\",\n  \"motDePasse\": \"Client123!\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Book (Client)",
+      "item": [
+        {
+          "name": "Create Reservation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.collectionVariables.set('reservationId', json.reservationId);",
+                  "  pm.collectionVariables.set('montantTotal', String(json.montantTotal));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"typeChambreId\": \"{{typeChambreId}}\",\n  \"dateArrivee\": \"2026-12-15\",\n  \"dateDepart\": \"2026-12-17\",\n  \"nbPersonnes\": 2\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Confirm (Staff Token)",
+      "item": [
+        {
+          "name": "Confirm Reservation",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/confirmer"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Pay (Staff Token)",
+      "item": [
+        {
+          "name": "Record Payment",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/paiements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": {{montantTotal}},\n  \"mode\": \"Carte\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Check-in (Staff Token)",
+      "item": [
+        {
+          "name": "Check-in by Id",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/check-in"
+          }
+        },
+        {
+          "name": "Check-in by QR Token",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/sejour/check-in-qr",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jetonQr\": \"<SIGNED_QR_TOKEN>\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Check-out (Staff Token)",
+      "item": [
+        {
+          "name": "Check-out",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/check-out"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Voucher PDF",
+      "item": [
+        {
+          "name": "Download Voucher PDF",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/bon"
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Reservations (Queries & Cancel)",
+      "item": [
+        {
+          "name": "My Reservations (Client)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/reservations/mes" }
+        },
+        {
+          "name": "Search Reservations (Staff)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reservations"
+          }
+        },
+        {
+          "name": "Get Reservation Details",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/reservations/{{reservationId}}" }
+        },
+        {
+          "name": "Cancel Reservation",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/reservations/{{reservationId}}/annuler" }
+        }
+      ]
+    },
+    {
+      "name": "13 - Payments (Refund)",
+      "item": [
+        {
+          "name": "Refund Payment (Admin)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/paiements/{{paiementId}}/rembourser"
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Alerts (Staff)",
+      "item": [
+        {
+          "name": "List Alerts",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/alertes?nonLuesSeulement=true"
+          }
+        },
+        {
+          "name": "Mark Alert As Read",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/alertes/{{alerteId}}/lue"
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 - Gestion CRUD (Admin)",
+      "item": [
+        {
+          "name": "Dashboard",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/gestion/tableau-de-bord"
+          }
+        },
+        {
+          "name": "List Room Types",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/gestion/types-chambre"
+          }
+        },
+        {
+          "name": "Create Room Type",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/types-chambre",
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Deluxe\",\n  \"description\": \"Vue mer\",\n  \"capacite\": 2,\n  \"prixBase\": 180,\n  \"equipements\": \"WiFi, TV, Balcon\"\n}" }
+          }
+        },
+        {
+          "name": "Update Room Type",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/types-chambre/{{typeChambreId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Standard\",\n  \"description\": \"Chambre standard\",\n  \"capacite\": 2,\n  \"prixBase\": 110,\n  \"equipements\": \"WiFi, TV\"\n}" }
+          }
+        },
+        {
+          "name": "Delete Room Type",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/gestion/types-chambre/{{typeChambreId}}"
+          }
+        },
+        {
+          "name": "Add Pricing Rule",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/types-chambre/{{typeChambreId}}/regles",
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Haute Saison\",\n  \"type\": \"Saisonniere\",\n  \"coefficient\": 1.25,\n  \"dateDebut\": \"2026-12-01\",\n  \"dateFin\": \"2026-12-31\"\n}" }
+          }
+        },
+        {
+          "name": "Update Pricing Rule",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/regles/{{regleId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Haute Saison\",\n  \"type\": \"Saisonniere\",\n  \"coefficient\": 1.30,\n  \"dateDebut\": \"2026-12-01\",\n  \"dateFin\": \"2026-12-31\"\n}" }
+          }
+        },
+        {
+          "name": "Delete Pricing Rule",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/gestion/regles/{{regleId}}"
+          }
+        },
+        {
+          "name": "List Rooms",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/gestion/chambres"
+          }
+        },
+        {
+          "name": "Create Room",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/chambres",
+            "body": { "mode": "raw", "raw": "{\n  \"numero\": \"401\",\n  \"etage\": 4,\n  \"typeChambreId\": \"{{typeChambreId}}\"\n}" }
+          }
+        },
+        {
+          "name": "Update Room",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/chambres/{{chambreId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"numero\": \"401\",\n  \"etage\": 4,\n  \"typeChambreId\": \"{{typeChambreId}}\"\n}" }
+          }
+        },
+        {
+          "name": "Mark Room Disponible",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/gestion/chambres/{{chambreId}}/disponible"
+          }
+        },
+        {
+          "name": "Mark Room HorsService",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/gestion/chambres/{{chambreId}}/hors-service"
+          }
+        },
+        {
+          "name": "Block Night",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/chambres/{{chambreId}}/bloquer-nuit",
+            "body": { "mode": "raw", "raw": "{\n  \"date\": \"2026-12-24\"\n}" }
+          }
+        },
+        {
+          "name": "Unblock Night",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/chambres/{{chambreId}}/debloquer-nuit",
+            "body": { "mode": "raw", "raw": "{\n  \"date\": \"2026-12-24\"\n}" }
+          }
+        },
+        {
+          "name": "Delete Room",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/gestion/chambres/{{chambreId}}"
+          }
+        },
+        {
+          "name": "List Clients",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/gestion/clients"
+          }
+        },
+        {
+          "name": "Get Client",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/gestion/clients/{{clientId}}"
+          }
+        },
+        {
+          "name": "Update Client",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/clients/{{clientId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Dupont\",\n  \"prenom\": \"Jean\",\n  \"telephone\": \"0600000000\",\n  \"pays\": \"France\"\n}" }
+          }
+        },
+        {
+          "name": "Add Loyalty Points",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/clients/{{clientId}}/points",
+            "body": { "mode": "raw", "raw": "{\n  \"points\": 100\n}" }
+          }
+        },
+        {
+          "name": "Activate Client",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/gestion/clients/{{clientId}}/activer"
+          }
+        },
+        {
+          "name": "Deactivate Client",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/gestion/clients/{{clientId}}/desactiver"
+          }
+        },
+        {
+          "name": "List Employees",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/gestion/employes"
+          }
+        },
+        {
+          "name": "Create Employee",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/employes",
+            "body": { "mode": "raw", "raw": "{\n  \"poste\": \"Réceptionniste nuit\",\n  \"role\": \"Receptionniste\",\n  \"dateEmbauche\": \"2026-12-01\",\n  \"email\": \"nuit@stayflow.local\",\n  \"motDePasse\": \"Employe123!\"\n}" }
+          }
+        },
+        {
+          "name": "Update Employee",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gestion/employes/{{employeId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"poste\": \"Chef réception\",\n  \"role\": \"Receptionniste\"\n}" }
+          }
+        },
+        {
+          "name": "Activate Employee",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/gestion/employes/{{employeId}}/activer"
+          }
+        },
+        {
+          "name": "Deactivate Employee",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }] },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/gestion/employes/{{employeId}}/desactiver"
+          }
+        }
+      ]
+    }
+  ]
+}

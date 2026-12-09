@@ -1,0 +1,154 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HotelReservation.Application.Abstractions;
+using HotelReservation.Application.Reservations;
+using HotelReservation.Domain.Entities;
+using HotelReservation.Tests.Infrastructure;
+using HotelReservation.Web.Models.Api;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+namespace HotelReservation.Tests.Api;
+
+public class HotelApiFactory : WebApplicationFactory<Program>
+{
+    public FakeHotelStore Store { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("Jwt:Key", "Integration-Test-JWT-Secret-Key-At-Least-32-Chars");
+        builder.UseSetting("Jwt:Issuer", "StayFlow");
+        builder.UseSetting("Jwt:Audience", "StayFlow.Api");
+        builder.UseSetting("QrSecurity:SecretKey", "Integration-Test-QR-Secret-Key-2026");
+
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IHostedService>();
+            services.RemoveAll<IUnitOfWork>();
+            services.RemoveAll<IClientRepository>();
+            services.RemoveAll<IEmployeRepository>();
+            services.RemoveAll<ITypeChambreRepository>();
+            services.RemoveAll<IChambreRepository>();
+            services.RemoveAll<INuitChambreRepository>();
+            services.RemoveAll<IReservationRepository>();
+            services.RemoveAll<IPaiementRepository>();
+            services.RemoveAll<IEmailOutboxRepository>();
+            services.RemoveAll<IAlerteRepository>();
+            services.RemoveAll<IEmailSender>();
+
+            services.AddSingleton<IUnitOfWork>(Store);
+            services.AddSingleton<IClientRepository>(Store);
+            services.AddSingleton<IEmployeRepository>(Store);
+            services.AddSingleton<ITypeChambreRepository>(Store);
+            services.AddSingleton<IChambreRepository>(Store);
+            services.AddSingleton<INuitChambreRepository>(Store);
+            services.AddSingleton<IReservationRepository>(Store);
+            services.AddSingleton<IPaiementRepository>(Store);
+            services.AddSingleton<IEmailOutboxRepository>(Store);
+            services.AddSingleton<IAlerteRepository>(Store);
+            services.AddSingleton<IEmailSender>(Store);
+        });
+    }
+}
+
+public class ApiIntegrationTests
+{
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task Login_SuccesEtEchec_Retourne200Et401()
+    {
+        using var factory = new HotelApiFactory();
+        var client = factory.CreateClient();
+
+        // Admin seedé par DatabaseSeeder au démarrage
+        var okResp = await client.PostAsJsonAsync("/api/auth/login",
+            new AuthLoginRequest("admin@stayflow.local", "Admin123!"));
+
+        Assert.Equal(HttpStatusCode.OK, okResp.StatusCode);
+        var login = await okResp.Content.ReadFromJsonAsync<AuthLoginResponse>(JsonOpts);
+        Assert.NotNull(login);
+        Assert.Equal("Admin", login!.Role);
+        Assert.False(string.IsNullOrWhiteSpace(login.Token));
+
+        var badResp = await client.PostAsJsonAsync("/api/auth/login",
+            new AuthLoginRequest("admin@stayflow.local", "MauvaisMotDePasse"));
+        Assert.Equal(HttpStatusCode.Unauthorized, badResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task EndpointsProteges_SansToken_Retourne401()
+    {
+        using var factory = new HotelApiFactory();
+        var client = factory.CreateClient();
+
+        var resp = await client.GetAsync("/api/reservations");
+        Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task ClientToken_SurRouteAdminOuStaff_Retourne403()
+    {
+        using var factory = new HotelApiFactory();
+        var client = factory.CreateClient();
+
+        var regResp = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            nom = "Durand",
+            prenom = "Alice",
+            email = "alice@test.local",
+            motDePasse = "Secret123!",
+            telephone = "0600000000",
+            pays = "FR"
+        });
+        Assert.Equal(HttpStatusCode.Created, regResp.StatusCode);
+        var auth = await regResp.Content.ReadFromJsonAsync<AuthLoginResponse>(JsonOpts);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+
+        var adminResp = await client.GetAsync("/api/gestion/employes");
+        Assert.Equal(HttpStatusCode.Forbidden, adminResp.StatusCode);
+
+        var staffResp = await client.PostAsync($"/api/reservations/{Guid.NewGuid()}/confirmer", null);
+        Assert.Equal(HttpStatusCode.Forbidden, staffResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reserver_PuisDoubleReservation_Retourne201Puis409()
+    {
+        using var factory = new HotelApiFactory();
+        var client = factory.CreateClient();
+
+        // Garder une seule chambre Standard pour tester la double réservation -> 409
+        var standard = factory.Store.TypesChambre.First(t => t.Nom == "Standard");
+        factory.Store.Chambres.RemoveAll(c => c.TypeChambreId == standard.Id && c.Numero != "101");
+
+        var regResp = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            nom = "Martin",
+            prenom = "Luc",
+            email = "luc@test.local",
+            motDePasse = "Secret123!",
+            telephone = "0611111111",
+            pays = "FR"
+        });
+        var auth = await regResp.Content.ReadFromJsonAsync<AuthLoginResponse>(JsonOpts);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+
+        var arrivee = DateTime.UtcNow.Date.AddDays(10);
+        var depart = arrivee.AddDays(2);
+
+        var res1 = await client.PostAsJsonAsync("/api/reservations",
+            new ReserverRequest(auth.UtilisateurId, standard.Id, arrivee, depart, 2));
+        Assert.Equal(HttpStatusCode.Created, res1.StatusCode);
+
+        var res2 = await client.PostAsJsonAsync("/api/reservations",
+            new ReserverRequest(auth.UtilisateurId, standard.Id, arrivee, depart, 2));
+        Assert.Equal(HttpStatusCode.Conflict, res2.StatusCode);
+    }
+}
