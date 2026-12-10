@@ -10,4 +10,8 @@
       <ProjectReference Include="..\HotelReservation.Domain\HotelReservation.Domain.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+      <PackageReference Include="QRCoder" Version="1.9.0" />
+    </ItemGroup>
+
 </Project>

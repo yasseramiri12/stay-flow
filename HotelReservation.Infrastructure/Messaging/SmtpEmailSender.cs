@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text;
+using System.Text.RegularExpressions;
 using HotelReservation.Application.Abstractions;
+using QRCoder;
 
 namespace HotelReservation.Infrastructure.Messaging;
 
@@ -28,18 +31,49 @@ public sealed class SmtpEmailSender : IEmailSender
     {
         if (string.IsNullOrWhiteSpace(_options.Host))
         {
-            // Mode développement sans serveur SMTP configuré : simulation réussie
-            return;
+            throw new InvalidOperationException("Aucun serveur SMTP n'est configuré. Configurez Smtp:Host et les identifiants avant l'envoi.");
         }
 
         using var message = new MailMessage
         {
             From = new MailAddress(_options.FromEmail, _options.FromName),
             Subject = sujet,
-            Body = corps,
-            IsBodyHtml = false
+            Body = "Votre réservation StayFlow a été mise à jour. Consultez la version HTML de ce message pour les détails.",
+            IsBodyHtml = false,
+            BodyEncoding = Encoding.UTF8,
+            SubjectEncoding = Encoding.UTF8
         };
         message.To.Add(destinataire);
+
+        var html = corps;
+        var qrMatch = Regex.Match(html, "data-qr-token=\"([^\"]+)\"", RegexOptions.CultureInvariant);
+        LinkedResource? qrResource = null;
+        MemoryStream? qrStream = null;
+        if (qrMatch.Success)
+        {
+            var token = WebUtility.HtmlDecode(qrMatch.Groups[1].Value);
+            html = html.Remove(qrMatch.Groups[0].Index, qrMatch.Groups[0].Length)
+                .Insert(qrMatch.Groups[0].Index, "");
+            using var generator = new QRCodeGenerator();
+            using var qrData = generator.CreateQrCode(token, QRCodeGenerator.ECCLevel.M);
+            qrStream = new MemoryStream(new PngByteQRCode(qrData).GetGraphic(8));
+            qrResource = new LinkedResource(qrStream, "image/png")
+            {
+                ContentId = "stayflow-reservation-qr",
+                TransferEncoding = System.Net.Mime.TransferEncoding.Base64
+            };
+        }
+
+        using var htmlView = AlternateView.CreateAlternateViewFromString(html, Encoding.UTF8, "text/html");
+        if (qrResource is not null)
+        {
+            htmlView.LinkedResources.Add(qrResource);
+            message.AlternateViews.Add(htmlView);
+        }
+        else
+        {
+            message.AlternateViews.Add(htmlView);
+        }
 
         using var client = new SmtpClient(_options.Host, _options.Port)
         {
@@ -52,5 +86,7 @@ public sealed class SmtpEmailSender : IEmailSender
         }
 
         await client.SendMailAsync(message, ct);
+        qrResource?.Dispose();
+        qrStream?.Dispose();
     }
 }
