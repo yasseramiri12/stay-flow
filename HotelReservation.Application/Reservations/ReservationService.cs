@@ -1,5 +1,6 @@
 using HotelReservation.Application.Abstractions;
 using HotelReservation.Application.Exceptions;
+using HotelReservation.Application.Notifications;
 using HotelReservation.Application.Tarification;
 using HotelReservation.Domain.Entities;
 
@@ -101,7 +102,7 @@ public class ReservationService
                 var email = new EmailOutbox(
                     client.Email,
                     $"Réservation {reservation.Reference} enregistrée",
-                    $"Bonjour {client.Prenom}, votre réservation {reservation.Reference} du {arrivee:dd/MM/yyyy} au {depart:dd/MM/yyyy} (chambre {chambre.Numero}, total {total:0.00}) est enregistrée en attente de confirmation.",
+                    EmailTemplates.ReservationEnAttente(client.Prenom, reservation.Reference, arrivee, depart, chambre.Numero, total),
                     reservation.Id);
                 await _emails.AjouterAsync(email, ct);
             }

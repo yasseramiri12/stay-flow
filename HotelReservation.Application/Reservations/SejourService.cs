@@ -1,4 +1,5 @@
 using HotelReservation.Application.Abstractions;
+using HotelReservation.Application.Notifications;
 using HotelReservation.Domain.Entities;
 
 namespace HotelReservation.Application.Reservations;
@@ -51,7 +52,7 @@ public class SejourService
                 await _emails.AjouterAsync(new EmailOutbox(
                     client.Email,
                     $"Confirmation de réservation {reservation.Reference}",
-                    $"Votre réservation {reservation.Reference} est confirmée. Jeton QR : {jeton}",
+                    EmailTemplates.ReservationConfirmee(client.Prenom, reservation.Reference, jeton),
                     reservation.Id), ct);
             }
 
@@ -86,7 +87,7 @@ public class SejourService
                 await _emails.AjouterAsync(new EmailOutbox(
                     client.Email,
                     $"Annulation de réservation {reservation.Reference}",
-                    $"Votre réservation {reservation.Reference} a été annulée.",
+                    EmailTemplates.ReservationAnnulee(client.Prenom, reservation.Reference),
                     reservation.Id), ct);
             }
 
