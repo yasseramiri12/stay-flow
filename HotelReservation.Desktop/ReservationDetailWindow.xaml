@@ -1,0 +1,25 @@
+<Window x:Class="HotelReservation.Desktop.ReservationDetailWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Détails de réservation" Width="760" Height="650" MinWidth="600" MinHeight="500"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource CanvasBrush}">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:ReservationDetailViewModel}" xmlns:vm="clr-namespace:HotelReservation.Desktop.ViewModels">
+            <DockPanel Margin="24">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                    <DockPanel><TextBlock Text="{Binding Detail.Reference}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource InkBrush}"/><Button DockPanel.Dock="Right" Content="Télécharger le bon PDF" Command="{Binding DownloadVoucherCommand}" Style="{StaticResource PrimaryButtonStyle}"/></DockPanel>
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#9B4B3D" Margin="0,8,0,0"/>
+                    <WrapPanel Margin="0,12,0,0"><TextBlock Text="Arrivée : " FontWeight="SemiBold"/><TextBlock Text="{Binding Detail.DateArrivee, StringFormat=dd/MM/yyyy}" Margin="0,0,22,0"/><TextBlock Text="Départ : " FontWeight="SemiBold"/><TextBlock Text="{Binding Detail.DateDepart, StringFormat=dd/MM/yyyy}" Margin="0,0,22,0"/><TextBlock Text="Statut : " FontWeight="SemiBold"/><TextBlock Text="{Binding Detail.Statut}"/></WrapPanel>
+                    <WrapPanel Margin="0,8,0,0"><TextBlock Text="Total : " FontWeight="SemiBold"/><TextBlock Text="{Binding Detail.MontantTotal, StringFormat={}{0:N2} MAD}" Margin="0,0,22,0"/><TextBlock Text="Solde : " FontWeight="SemiBold"/><TextBlock Text="{Binding Detail.SoldeRestant, StringFormat={}{0:N2} MAD}"/></WrapPanel>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Nuits" FontSize="16" FontWeight="SemiBold" Margin="0,8"/>
+                    <DataGrid ItemsSource="{Binding Nuits}" AutoGenerateColumns="False" IsReadOnly="True" Height="190" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=dd/MM/yyyy}" Width="*"/><DataGridTextColumn Header="Chambre" Binding="{Binding NumeroChambre}" Width="*"/><DataGridTextColumn Header="État" Binding="{Binding Etat}" Width="*"/><DataGridTextColumn Header="Prix" Binding="{Binding PrixApplique, StringFormat={}{0:N2} MAD}" Width="*"/></DataGrid.Columns></DataGrid>
+                    <TextBlock Text="Paiements" FontSize="16" FontWeight="SemiBold" Margin="0,18,0,8"/>
+                    <DataGrid ItemsSource="{Binding Paiements}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="Date" Binding="{Binding DatePaiement, StringFormat=dd/MM/yyyy HH:mm}" Width="*"/><DataGridTextColumn Header="Mode" Binding="{Binding ModePaiement}" Width="*"/><DataGridTextColumn Header="Statut" Binding="{Binding Statut}" Width="*"/><DataGridTextColumn Header="Montant" Binding="{Binding Montant, StringFormat={}{0:N2} MAD}" Width="*"/></DataGrid.Columns></DataGrid>
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
+    </Window.Resources>
+    <ContentControl Content="{Binding}"/>
+</Window>

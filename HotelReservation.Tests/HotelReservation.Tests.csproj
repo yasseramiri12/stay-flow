@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -24,6 +26,7 @@
       <ProjectReference Include="..\HotelReservation.Domain\HotelReservation.Domain.csproj" />
       <ProjectReference Include="..\HotelReservation.Infrastructure\HotelReservation.Infrastructure.csproj" />
       <ProjectReference Include="..\HotelReservation.Web\HotelReservation.Web.csproj" />
+      <ProjectReference Include="..\HotelReservation.Desktop\HotelReservation.Desktop.csproj" />
     </ItemGroup>
 
 </Project>
