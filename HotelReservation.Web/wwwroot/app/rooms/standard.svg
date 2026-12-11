@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Chambre Standard">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e9f0ea"/>
+      <stop offset="100%" stop-color="#cad9cd"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect x="60" y="70" width="210" height="230" rx="8" fill="#f7faf7" stroke="#9eb8a6" stroke-width="4"/>
+  <line x1="165" y1="70" x2="165" y2="300" stroke="#9eb8a6" stroke-width="3"/>
+  <line x1="60" y1="185" x2="270" y2="185" stroke="#9eb8a6" stroke-width="3"/>
+  <rect x="250" y="255" width="440" height="115" rx="14" fill="#ffffff" stroke="#527961" stroke-width="3"/>
+  <rect x="275" y="210" width="175" height="60" rx="12" fill="#dce8de" stroke="#527961" stroke-width="2"/>
+  <rect x="470" y="210" width="175" height="60" rx="12" fill="#dce8de" stroke="#527961" stroke-width="2"/>
+  <rect x="250" y="315" width="440" height="55" rx="8" fill="#527961"/>
+  <rect x="115" y="325" width="90" height="75" rx="6" fill="#7d9d88"/>
+  <circle cx="160" cy="295" r="22" fill="#e7cfa6"/>
+  <rect x="0" y="400" width="800" height="100" fill="#dfe6df"/>
+  <text x="50" y="458" font-family="Georgia, serif" font-size="26" fill="#294b3a">Chambre Standard</text>
+</svg>

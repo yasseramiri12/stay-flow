@@ -1,25 +1,36 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { ArrowLeft, ArrowRight, Check, Coffee, MapPin, UsersRound, Wifi } from 'lucide-react'
 import { useAvailability, useRoomTypes } from '../hooks/useData'
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { formatDateFr, formatMad, nightsBetween } from '../lib/format'
+import { formatDateFr, formatMad, nightsBetween, toIsoDate } from '../lib/format'
+import { resolveRoomTypeImage } from '../lib/roomImages'
 import { showToast } from '../lib/toast'
 import { Button, StateView } from '../components/ui'
+import { DateInput, FormCard, FormField, FormGrid, Input, Select, SubmitButton } from '../components/FormKit'
 import type { AuthUser, ReservationResultatDto } from '../types'
 
 function defaultDates() {
-  const today = new Date()
-  const arr = new Date(today)
+  const arr = new Date()
   arr.setDate(arr.getDate() + 1)
   const dep = new Date(arr)
   dep.setDate(dep.getDate() + 2)
-  return {
-    arrivee: arr.toISOString().slice(0, 10),
-    depart: dep.toISOString().slice(0, 10)
-  }
+  return { arrivee: toIsoDate(arr), depart: toIsoDate(dep) }
 }
+
+const guestBookingSchema = z.object({
+  prenom: z.string().trim().min(1, 'Le prénom est obligatoire.'),
+  nom: z.string().trim().min(1, 'Le nom est obligatoire.'),
+  email: z.string().email('Adresse e-mail invalide.'),
+  motDePasse: z.string().min(6, 'Le mot de passe doit contenir au moins 6 caractères.'),
+  telephone: z.string().trim(),
+  pays: z.string().trim()
+})
+type GuestBookingValues = z.infer<typeof guestBookingSchema>
 
 export function Home() {
   const navigate = useNavigate()
@@ -62,23 +73,20 @@ export function Home() {
           <span>VOTRE PROCHAIN SÉJOUR</span>
           <strong>Disponibilités en direct.</strong>
         </div>
-        <label>
-          <span>ARRIVÉE</span>
-          <input type="date" aria-label="Date d’arrivée" value={arrivee} onChange={e => setArrivee(e.target.value)} />
-        </label>
-        <label>
-          <span>DÉPART</span>
-          <input type="date" aria-label="Date de départ" value={depart} onChange={e => setDepart(e.target.value)} />
-        </label>
-        <label>
-          <span>VOYAGEURS</span>
-          <select aria-label="Voyageurs" value={personnes} onChange={e => setPersonnes(Number(e.target.value))}>
+        <FormField label="Arrivée" htmlFor="home-arrivee">
+          <DateInput id="home-arrivee" value={arrivee} onChange={setArrivee} ariaLabel="Date d’arrivée" />
+        </FormField>
+        <FormField label="Départ" htmlFor="home-depart">
+          <DateInput id="home-depart" value={depart} onChange={setDepart} ariaLabel="Date de départ" />
+        </FormField>
+        <FormField label="Voyageurs" htmlFor="home-voyageurs">
+          <Select id="home-voyageurs" value={personnes} onChange={e => setPersonnes(Number(e.target.value))}>
             <option value={1}>1 voyageur</option>
             <option value={2}>2 voyageurs</option>
             <option value={3}>3 voyageurs</option>
             <option value={4}>4 voyageurs</option>
-          </select>
-        </label>
+          </Select>
+        </FormField>
         <Button onClick={() => navigate(`/chambres?arrivee=${arrivee}&depart=${depart}&personnes=${personnes}`)}>
           Voir les disponibilités <ArrowRight size={16} />
         </Button>
@@ -118,8 +126,8 @@ export function Home() {
           <div className="public-room-grid">
             {roomTypes.map((room, i) => (
               <Link to={`/chambres/${room.id}`} className="public-room" key={room.id}>
-                <div className={`public-room-image image-${i}`}>
-                  <img src={room.images[0] || '/hotel-suite.png'} alt={room.nom} />
+                <div className={`public-room-image image-${i % 3}`}>
+                  <img src={resolveRoomTypeImage(room.images, room.nom, i)} alt={room.nom} />
                   <span>0{i + 1}</span>
                 </div>
                 <div className="room-card-info">
@@ -151,11 +159,17 @@ export function SearchRooms() {
   const [formArr, setFormArr] = useState(arrivee)
   const [formDep, setFormDep] = useState(depart)
   const [formPers, setFormPers] = useState(personnes)
+  const [dateError, setDateError] = useState('')
 
   const { data: dispos, state, reload } = useAvailability(arrivee, depart, personnes)
 
   const onSearch = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!formArr || !formDep || formDep <= formArr) {
+      setDateError('La date de départ doit être postérieure à la date d’arrivée.')
+      return
+    }
+    setDateError('')
     setParams({ arrivee: formArr, depart: formDep, personnes: String(formPers) })
   }
 
@@ -168,24 +182,21 @@ export function SearchRooms() {
         </h1>
         <p>Disponibilités et tarifs calculés pour vos dates.</p>
       </div>
-      <form className="search-booking" onSubmit={onSearch}>
-        <label>
-          Arrivée
-          <input type="date" value={formArr} onChange={e => setFormArr(e.target.value)} required />
-        </label>
-        <label>
-          Départ
-          <input type="date" value={formDep} onChange={e => setFormDep(e.target.value)} required />
-        </label>
-        <label>
-          Voyageurs
-          <select value={formPers} onChange={e => setFormPers(Number(e.target.value))}>
+      <form className="search-booking" onSubmit={onSearch} noValidate>
+        <FormField label="Arrivée" htmlFor="search-arrivee">
+          <DateInput id="search-arrivee" value={formArr} onChange={setFormArr} hasError={!!dateError} />
+        </FormField>
+        <FormField label="Départ" htmlFor="search-depart" error={dateError}>
+          <DateInput id="search-depart" value={formDep} onChange={setFormDep} hasError={!!dateError} />
+        </FormField>
+        <FormField label="Voyageurs" htmlFor="search-pers">
+          <Select id="search-pers" value={formPers} onChange={e => setFormPers(Number(e.target.value))}>
             <option value={1}>1 voyageur</option>
             <option value={2}>2 voyageurs</option>
             <option value={3}>3 voyageurs</option>
             <option value={4}>4 voyageurs</option>
-          </select>
-        </label>
+          </Select>
+        </FormField>
         <Button type="submit">
           Rechercher <ArrowRight size={16} />
         </Button>
@@ -205,8 +216,8 @@ export function SearchRooms() {
               className="public-room"
               key={room.typeChambreId}
             >
-              <div className={`public-room-image image-${i}`}>
-                <img src={room.images[0] || '/hotel-suite.png'} alt={room.nom} />
+              <div className={`public-room-image image-${i % 3}`}>
+                <img src={resolveRoomTypeImage(room.images, room.nom, i)} alt={room.nom} />
                 <span>{room.nbChambresDisponibles} dispo</span>
               </div>
               <div className="room-card-info">
@@ -238,8 +249,20 @@ export function RoomDetail() {
   const [arrivee, setArrivee] = useState(params.get('arrivee') || def.arrivee)
   const [depart, setDepart] = useState(params.get('depart') || def.depart)
   const [personnes, setPersonnes] = useState(Number(params.get('personnes') || 2))
+  const [dateErr, setDateErr] = useState('')
 
-  const room = roomTypes.find(r => r.id === id) || roomTypes[0]
+  const idx = roomTypes.findIndex(r => r.id === id)
+  const room = idx >= 0 ? roomTypes[idx] : roomTypes[0]
+
+  const goBook = () => {
+    if (!room) return
+    if (!arrivee || !depart || depart <= arrivee) {
+      setDateErr('Le départ doit être après l’arrivée.')
+      return
+    }
+    setDateErr('')
+    navigate(`/reservation/${room.id}?arrivee=${arrivee}&depart=${depart}&personnes=${personnes}`)
+  }
 
   return (
     <main className="public-page detail-page">
@@ -250,7 +273,11 @@ export function RoomDetail() {
         {room && (
           <div className="detail-grid">
             <div>
-              <img className="detail-image" src={room.images[0] || '/hotel-suite.png'} alt={room.nom} />
+              <img
+                className="detail-image"
+                src={resolveRoomTypeImage(room.images, room.nom, Math.max(idx, 0))}
+                alt={room.nom}
+              />
               <span className="eyebrow">UN ESPACE À VOUS</span>
               <h1>{room.nom}</h1>
               <p>{room.description}</p>
@@ -274,29 +301,22 @@ export function RoomDetail() {
               <h2>
                 {formatMad(room.prixBase)} <small>/ nuit</small>
               </h2>
-              <label>
-                Arrivée
-                <input type="date" value={arrivee} onChange={e => setArrivee(e.target.value)} />
-              </label>
-              <label>
-                Départ
-                <input type="date" value={depart} onChange={e => setDepart(e.target.value)} />
-              </label>
-              <label>
-                Voyageurs
-                <select value={personnes} onChange={e => setPersonnes(Number(e.target.value))}>
-                  {Array.from({ length: room.capacite }, (_, idx) => idx + 1).map(n => (
+              <FormField label="Arrivée" htmlFor="detail-arrivee">
+                <DateInput id="detail-arrivee" value={arrivee} onChange={setArrivee} hasError={!!dateErr} />
+              </FormField>
+              <FormField label="Départ" htmlFor="detail-depart" error={dateErr}>
+                <DateInput id="detail-depart" value={depart} onChange={setDepart} hasError={!!dateErr} />
+              </FormField>
+              <FormField label="Voyageurs" htmlFor="detail-pers">
+                <Select id="detail-pers" value={personnes} onChange={e => setPersonnes(Number(e.target.value))}>
+                  {Array.from({ length: room.capacite }, (_, n) => n + 1).map(n => (
                     <option key={n} value={n}>
                       {n} voyageur{n > 1 ? 's' : ''}
                     </option>
                   ))}
-                </select>
-              </label>
-              <Button
-                onClick={() =>
-                  navigate(`/reservation/${room.id}?arrivee=${arrivee}&depart=${depart}&personnes=${personnes}`)
-                }
-              >
+                </Select>
+              </FormField>
+              <Button onClick={goBook}>
                 Réserver cette chambre <ArrowRight size={16} />
               </Button>
             </aside>
@@ -318,36 +338,23 @@ export function Booking() {
   const personnes = Number(params.get('personnes') || 2)
   const room = roomTypes.find(r => r.id === id) || roomTypes[0]
 
-  const [nom, setNom] = useState('')
-  const [prenom, setPrenom] = useState('')
-  const [email, setEmail] = useState('')
-  const [motDePasse, setMotDePasse] = useState('')
-  const [telephone, setTelephone] = useState('')
-  const [pays, setPays] = useState('Maroc')
   const [submitting, setSubmitting] = useState(false)
   const [resultat, setResultat] = useState<ReservationResultatDto | null>(null)
-
   const nuits = nightsBetween(arrivee, depart)
 
-  const handleConfirmBooking = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!room) return
+  const guestForm = useForm<GuestBookingValues>({
+    resolver: zodResolver(guestBookingSchema),
+    defaultValues: { prenom: '', nom: '', email: '', motDePasse: '', telephone: '', pays: 'Maroc' }
+  })
+
+  const bookForAuthenticatedClient = async () => {
+    if (!room || !user) return
     setSubmitting(true)
     try {
-      let clientId = user?.utilisateurId
-      if (!user) {
-        const registered = await apiFetch<AuthUser>('/auth/register', {
-          method: 'POST',
-          body: JSON.stringify({ nom, prenom, email, motDePasse, telephone, pays })
-        })
-        setSession(registered)
-        clientId = registered.utilisateurId
-      }
-
       const res = await apiFetch<ReservationResultatDto>('/reservations', {
         method: 'POST',
         body: JSON.stringify({
-          clientId,
+          clientId: user.utilisateurId,
           typeChambreId: room.id,
           dateArrivee: arrivee,
           dateDepart: depart,
@@ -360,6 +367,35 @@ export function Booking() {
       setSubmitting(false)
     }
   }
+
+  const onGuestSubmit = async (values: GuestBookingValues) => {
+    if (!room) return
+    setSubmitting(true)
+    try {
+      const registered = await apiFetch<AuthUser>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(values)
+      })
+      setSession(registered)
+      const res = await apiFetch<ReservationResultatDto>('/reservations', {
+        method: 'POST',
+        body: JSON.stringify({
+          clientId: registered.utilisateurId,
+          typeChambreId: room.id,
+          dateArrivee: arrivee,
+          dateDepart: depart,
+          nbPersonnes: personnes
+        })
+      })
+      setResultat(res)
+      guestForm.reset()
+      showToast(`Réservation ${res.reference} créée.`, 'success')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const isStaff = user && user.role !== 'Client'
 
   return (
     <main className="public-page booking-page">
@@ -382,7 +418,16 @@ export function Booking() {
       <StateView state={state}>
         {room && (
           <div className="detail-grid">
-            <div className="booking-form">
+            <FormCard
+              title={resultat ? 'Confirmation' : user ? 'Confirmer votre réservation' : 'Créer votre compte & réserver'}
+              subtitle={
+                resultat
+                  ? undefined
+                  : user
+                    ? `Connecté en tant que ${user.nomComplet || user.email} (${user.role}).`
+                    : 'Un compte client est requis pour suivre vos réservations et télécharger votre bon PDF.'
+              }
+            >
               {resultat ? (
                 <div className="success-message">
                   <span>
@@ -397,61 +442,65 @@ export function Booking() {
                     Voir mes réservations
                   </Link>
                 </div>
+              ) : isStaff ? (
+                <div>
+                  <p>
+                    Vous êtes connecté avec un compte personnel ({user.role}). Utilisez l’espace staff pour créer une
+                    réservation au nom d’un client.
+                  </p>
+                  <div className="form-actions form-actions-start">
+                    <Link to="/staff/reservations/nouvelle" className="button button-primary">
+                      Nouvelle réservation (Staff) <ArrowRight size={15} />
+                    </Link>
+                  </div>
+                </div>
+              ) : user ? (
+                <div className="form-actions form-actions-start">
+                  <Button disabled={submitting} onClick={bookForAuthenticatedClient}>
+                    {submitting ? 'Enregistrement...' : 'Confirmer la réservation'} <ArrowRight size={16} />
+                  </Button>
+                </div>
               ) : (
-                <form onSubmit={handleConfirmBooking}>
-                  {user ? (
-                    <>
-                      <h2>Confirmer votre réservation</h2>
-                      <p>
-                        Connecté en tant que <strong>{user.nomComplet || user.email}</strong> ({user.role}).
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <h2>Créer votre compte & réserver</h2>
-                      <p>Un compte client est requis pour suivre vos réservations et télécharger votre bon PDF.</p>
-                      <div className="form-grid">
-                        <label>
-                          Prénom *
-                          <input required value={prenom} onChange={e => setPrenom(e.target.value)} />
-                        </label>
-                        <label>
-                          Nom *
-                          <input required value={nom} onChange={e => setNom(e.target.value)} />
-                        </label>
-                        <label>
-                          Adresse e-mail *
-                          <input required type="email" value={email} onChange={e => setEmail(e.target.value)} />
-                        </label>
-                        <label>
-                          Mot de passe (6+ car.) *
-                          <input
-                            required
-                            minLength={6}
-                            type="password"
-                            value={motDePasse}
-                            onChange={e => setMotDePasse(e.target.value)}
-                          />
-                        </label>
-                        <label>
-                          Téléphone
-                          <input value={telephone} onChange={e => setTelephone(e.target.value)} />
-                        </label>
-                        <label>
-                          Pays
-                          <input value={pays} onChange={e => setPays(e.target.value)} />
-                        </label>
-                      </div>
-                    </>
-                  )}
+                <form onSubmit={guestForm.handleSubmit(onGuestSubmit)} noValidate>
+                  <FormGrid columns={2}>
+                    <FormField label="Prénom" htmlFor="bk-prenom" required error={guestForm.formState.errors.prenom?.message}>
+                      <Input id="bk-prenom" hasError={!!guestForm.formState.errors.prenom} {...guestForm.register('prenom')} />
+                    </FormField>
+                    <FormField label="Nom" htmlFor="bk-nom" required error={guestForm.formState.errors.nom?.message}>
+                      <Input id="bk-nom" hasError={!!guestForm.formState.errors.nom} {...guestForm.register('nom')} />
+                    </FormField>
+                    <FormField label="Adresse e-mail" htmlFor="bk-email" required error={guestForm.formState.errors.email?.message}>
+                      <Input id="bk-email" type="email" hasError={!!guestForm.formState.errors.email} {...guestForm.register('email')} />
+                    </FormField>
+                    <FormField
+                      label="Mot de passe (6+ car.)"
+                      htmlFor="bk-pwd"
+                      required
+                      error={guestForm.formState.errors.motDePasse?.message}
+                    >
+                      <Input
+                        id="bk-pwd"
+                        type="password"
+                        hasError={!!guestForm.formState.errors.motDePasse}
+                        {...guestForm.register('motDePasse')}
+                      />
+                    </FormField>
+                    <FormField label="Téléphone" htmlFor="bk-tel">
+                      <Input id="bk-tel" {...guestForm.register('telephone')} />
+                    </FormField>
+                    <FormField label="Pays" htmlFor="bk-pays">
+                      <Input id="bk-pays" {...guestForm.register('pays')} />
+                    </FormField>
+                  </FormGrid>
                   <div className="form-actions">
-                    <Button type="submit" disabled={submitting}>
-                      {submitting ? 'Enregistrement...' : 'Confirmer la réservation'} <ArrowRight size={16} />
-                    </Button>
+                    <SubmitButton loading={submitting}>
+                      Confirmer la réservation <ArrowRight size={16} />
+                    </SubmitButton>
                   </div>
                 </form>
               )}
-            </div>
+            </FormCard>
+
             <aside className="booking-card">
               <span>VOTRE SÉJOUR</span>
               <h2>{room.nom}</h2>

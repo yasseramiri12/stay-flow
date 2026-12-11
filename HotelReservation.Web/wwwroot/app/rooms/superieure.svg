@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Chambre Supérieure">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f3eee6"/>
+      <stop offset="100%" stop-color="#ded2c0"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg2)"/>
+  <rect x="490" y="55" width="250" height="270" rx="12" fill="#faf7f2" stroke="#b59d7d" stroke-width="4"/>
+  <circle cx="615" cy="145" r="36" fill="#e8c88d" opacity="0.7"/>
+  <path d="M490 265 Q560 215 620 250 T740 245 L740 325 L490 325 Z" fill="#89a892"/>
+  <rect x="90" y="245" width="380" height="130" rx="16" fill="#ffffff" stroke="#6d5b47" stroke-width="3"/>
+  <rect x="115" y="195" width="155" height="65" rx="12" fill="#ebe1d2" stroke="#6d5b47" stroke-width="2"/>
+  <rect x="290" y="195" width="155" height="65" rx="12" fill="#ebe1d2" stroke="#6d5b47" stroke-width="2"/>
+  <rect x="90" y="310" width="380" height="65" rx="10" fill="#7c6852"/>
+  <rect x="0" y="400" width="800" height="100" fill="#e6dfd4"/>
+  <text x="50" y="458" font-family="Georgia, serif" font-size="26" fill="#3f3327">Chambre Supérieure</text>
+</svg>

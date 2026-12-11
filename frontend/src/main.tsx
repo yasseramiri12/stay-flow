@@ -6,6 +6,7 @@ import { ToastProvider } from './lib/toast'
 import { App } from './App'
 import './styles.css'
 import './styles/tokens.css'
+import './styles/forms.css'
 import './styles/dark.css'
 
 createRoot(document.getElementById('root')!).render(

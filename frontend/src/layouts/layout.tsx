@@ -5,8 +5,6 @@ import {
   BedDouble,
   CalendarDays,
   ChartNoAxesCombined,
-  ChevronDown,
-  CircleHelp,
   CreditCard,
   Gauge,
   Hotel,
@@ -38,7 +36,7 @@ const adminNav = [
 export function Brand({ light = false }: { light?: boolean }) {
   return (
     <Link to="/" className={`brand ${light ? 'brand-light' : ''}`}>
-      <span className="brand-icon">
+      <span className="brand-icon" aria-hidden="true">
         <Hotel size={20} />
       </span>
       <span>
@@ -60,7 +58,12 @@ export function StaffLayout() {
   const [mobile, setMobile] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
-  const todayFr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const todayFr = new Date().toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric'
+  })
 
   return (
     <div className="app-shell">
@@ -71,18 +74,17 @@ export function StaffLayout() {
             <X size={20} />
           </button>
         </div>
-        <div className="workspace">
-          <span className="workspace-icon">
+        <div className="workspace" aria-label="Établissement actuel">
+          <span className="workspace-icon" aria-hidden="true">
             <Hotel size={18} />
           </span>
           <div>
             <strong>Maison Étoile</strong>
             <small>StayFlow</small>
           </div>
-          <ChevronDown size={15} />
         </div>
         <div className="nav-label">ESPACE DE TRAVAIL</div>
-        <nav className="side-nav">
+        <nav className="side-nav" aria-label="Navigation personnel">
           {staffNav.map(([label, path, Icon]) => (
             <NavLink
               key={path}
@@ -91,7 +93,7 @@ export function StaffLayout() {
               onClick={() => setMobile(false)}
               className={({ isActive }) => (isActive ? 'active' : '')}
             >
-              <Icon size={18} />
+              <Icon size={18} aria-hidden="true" />
               <span>{label}</span>
             </NavLink>
           ))}
@@ -99,10 +101,10 @@ export function StaffLayout() {
         {user?.role === 'Admin' && (
           <>
             <div className="nav-label admin-label">ADMINISTRATION</div>
-            <nav className="side-nav">
+            <nav className="side-nav" aria-label="Navigation administration">
               {adminNav.map(([label, path, Icon]) => (
                 <NavLink key={path} to={path} onClick={() => setMobile(false)}>
-                  <Icon size={18} />
+                  <Icon size={18} aria-hidden="true" />
                   <span>{label}</span>
                 </NavLink>
               ))}
@@ -110,16 +112,6 @@ export function StaffLayout() {
           </>
         )}
         <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon">
-              <CircleHelp size={18} />
-            </div>
-            <strong>Besoin d’un coup de main ?</strong>
-            <span>Consultez les alertes en cours.</span>
-            <button onClick={() => navigate('/staff/alertes')}>
-              Alertes <span>↗</span>
-            </button>
-          </div>
           <button
             className="profile"
             onClick={() => {
@@ -133,7 +125,7 @@ export function StaffLayout() {
               <strong>{user?.nomComplet || user?.email || 'Personnel'}</strong>
               <small>{user?.role === 'Admin' ? 'Administrateur' : 'Réceptionniste'} · Déconnexion</small>
             </span>
-            <LogOut size={15} />
+            <LogOut size={15} aria-hidden="true" />
           </button>
         </div>
       </aside>
@@ -156,7 +148,9 @@ export function StaffLayout() {
             <button className="icon-button" aria-label="Notifications" onClick={() => navigate('/staff/alertes')}>
               <Bell size={19} />
             </button>
-            <span className="top-avatar">{getInitials(user?.nomComplet || user?.email)}</span>
+            <span className="top-avatar" aria-hidden="true">
+              {getInitials(user?.nomComplet || user?.email)}
+            </span>
           </div>
         </header>
         <main className="main-content">
@@ -175,10 +169,9 @@ export function PublicLayout() {
     <div className="public-shell">
       <header className="public-header">
         <Brand />
-        <nav>
+        <nav aria-label="Navigation principale">
           <Link to="/">Accueil</Link>
           <Link to="/chambres">Nos chambres</Link>
-          <a href="/#experience">L’expérience</a>
         </nav>
         <div className="public-actions">
           <Link to={spacePath} className="public-login">
@@ -195,7 +188,7 @@ export function PublicLayout() {
             </button>
           )}
           <Link className="button button-primary" to="/chambres">
-            Réserver un séjour <span>↗</span>
+            Réserver un séjour <span aria-hidden="true">↗</span>
           </Link>
         </div>
       </header>
@@ -217,7 +210,7 @@ export function ClientLayout() {
     <div className="client-shell">
       <header className="client-header">
         <Brand />
-        <nav>
+        <nav aria-label="Navigation client">
           <NavLink end to="/client">
             Mes réservations
           </NavLink>

@@ -108,10 +108,9 @@ export function SearchInput({
 }) {
   return (
     <label className="search">
-      <Search size={17} />
+      <Search size={17} aria-hidden="true" />
       <span className="sr-only">{placeholder}</span>
       <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} />
-      <kbd>⌘ K</kbd>
     </label>
   )
 }
