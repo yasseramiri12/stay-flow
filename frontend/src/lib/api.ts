@@ -1,7 +1,9 @@
 import { clearSession, getStoredToken } from './auth'
+import { withBasePath } from './basePath'
 import { showToast } from './toast'
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api').trim()
+const API_BASE = (/^https?:\/\//i.test(rawApiBase) ? rawApiBase : withBasePath(rawApiBase)).replace(/\/+$/, '')
 
 export class ApiError extends Error {
   status: number
@@ -44,8 +46,9 @@ export async function apiFetch<T>(
     if (!options.silentError) {
       showToast('Session expirée ou identifiants invalides. Veuillez vous connecter.', 'error')
     }
-    if (!options.skipAuthRedirect && window.location.pathname !== '/login') {
-      window.location.assign('/login')
+    const loginPath = withBasePath('/login')
+    if (!options.skipAuthRedirect && window.location.pathname !== loginPath) {
+      window.location.assign(loginPath)
     }
     throw new ApiError(401, 'Non autorisé')
   }
@@ -54,8 +57,9 @@ export async function apiFetch<T>(
     if (!options.silentError) {
       showToast('Accès refusé pour votre rôle.', 'error')
     }
-    if (!options.skipAuthRedirect && window.location.pathname !== '/acces-refuse') {
-      window.location.assign('/acces-refuse')
+    const deniedPath = withBasePath('/acces-refuse')
+    if (!options.skipAuthRedirect && window.location.pathname !== deniedPath) {
+      window.location.assign(deniedPath)
     }
     throw new ApiError(403, 'Accès refusé')
   }
@@ -101,11 +105,11 @@ export async function apiDownloadBlob(path: string, filename: string): Promise<v
 
   if (response.status === 401) {
     clearSession()
-    window.location.assign('/login')
+    window.location.assign(withBasePath('/login'))
     throw new ApiError(401, 'Non autorisé')
   }
   if (response.status === 403) {
-    window.location.assign('/acces-refuse')
+    window.location.assign(withBasePath('/acces-refuse'))
     throw new ApiError(403, 'Accès refusé')
   }
   if (!response.ok) {
