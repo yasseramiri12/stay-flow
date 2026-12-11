@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { ArrowRight, CalendarDays, Download, Gift, MapPin, Sparkles, XCircle } from 'lucide-react'
 import { useClientProfile, useMyReservations } from '../hooks/useData'
 import { apiDownloadBlob, apiFetch } from '../lib/api'
+import { withBasePath } from '../lib/basePath'
 import { formatDateFr, formatMad, nightsBetween } from '../lib/format'
 import { showToast } from '../lib/toast'
 import { Badge, Button, PageHeading, Panel, PanelHeading, StateView, statusBadge } from '../components/ui'
@@ -53,7 +54,7 @@ export function ClientHome() {
         {upcoming ? (
           <Panel className="upcoming">
             <PanelHeading title="Votre prochain séjour" subtitle={`Référence ${upcoming.reference}`} />
-            <img src="/hotel-suite.png" alt="Suite de Maison Étoile" />
+            <img src={withBasePath('/hotel-suite.png')} alt="Suite de Maison Étoile" />
             <div className="upcoming-body">
               <div>
                 {statusBadge(upcoming.statut)}
