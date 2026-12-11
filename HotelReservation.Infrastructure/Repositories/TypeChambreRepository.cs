@@ -2,6 +2,7 @@ using HotelReservation.Application.Abstractions;
 using HotelReservation.Domain.Entities;
 using HotelReservation.Domain.Enum;
 using HotelReservation.Infrastructure.Data;
+using MySqlConnector;
 
 namespace HotelReservation.Infrastructure.Repositories;
 
@@ -128,7 +129,15 @@ public sealed class TypeChambreRepository : ITypeChambreRepository
         const string sql = "DELETE FROM TypesChambre WHERE Id = @id";
         await using var cmd = await _context.CreateCommandAsync(sql, ct);
         cmd.Parameters.AddWithValue("@id", id);
-        await cmd.ExecuteNonQueryAsync(ct);
+        try
+        {
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        catch (MySqlException ex) when (ex.Number == 1451)
+        {
+            throw new InvalidOperationException(
+                "Impossible de supprimer ce type de chambre car des chambres y sont rattachées.");
+        }
     }
 
     public async Task<RegleTarifaire?> ObtenirRegleParIdAsync(Guid id, CancellationToken ct = default)

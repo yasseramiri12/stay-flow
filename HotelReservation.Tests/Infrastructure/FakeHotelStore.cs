@@ -12,6 +12,7 @@ using HotelReservation.Domain.Entities;
 using HotelReservation.Domain.Enum;
 using HotelReservation.Infrastructure.Data;
 using HotelReservation.Infrastructure.Security;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HotelReservation.Tests.Infrastructure;
 
@@ -72,7 +73,8 @@ public sealed class FakeHotelStore :
     public GestionClientsService CreerGestionClientsService() => new(this);
     public GestionEmployesService CreerGestionEmployesService() => new(this, this, Hasher);
     public ImportExportService CreerImportExportService() => new(this, this, this);
-    public DatabaseSeeder CreerSeeder() => new(this, this, this, Hasher);
+    public DatabaseSeeder CreerSeeder(AdminBootstrapOptions? options = null) =>
+        new(this, this, this, Hasher, options ?? new AdminBootstrapOptions(), NullLogger<DatabaseSeeder>.Instance);
 
     public Task BeginTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
     public Task CommitAsync(CancellationToken ct = default) => Task.CompletedTask;

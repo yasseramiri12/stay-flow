@@ -197,7 +197,15 @@ public sealed class ChambreRepository : IChambreRepository
         const string sql = "DELETE FROM Chambres WHERE Id = @id";
         await using var cmd = await _context.CreateCommandAsync(sql, ct);
         cmd.Parameters.AddWithValue("@id", id);
-        await cmd.ExecuteNonQueryAsync(ct);
+        try
+        {
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        catch (MySqlException ex) when (ex.Number == 1451)
+        {
+            throw new InvalidOperationException(
+                "Impossible de supprimer cette chambre car un historique de nuits y est rattaché.");
+        }
     }
 
     private static Chambre LireChambre(MySqlDataReader reader) =>

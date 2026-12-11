@@ -14,14 +14,16 @@ dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:3000" --projec
 
 Swagger UI is enabled in `Development` only at `/swagger` with JWT Bearer **Authorize** support.
 
-## Seeded Accounts (`DatabaseSeeder`)
+## Initial Admin Provisioning (`DatabaseSeeder`)
 
-> **Important:** Change these default passwords immediately after first login.
+No hardcoded credentials exist in the codebase. To provision the very first `Admin` account on an empty database, set `BootstrapAdmin` via User Secrets (development) or environment variables (production):
 
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| `Admin` | `admin@stayflow.local` | `Admin123!` |
-| `Receptionniste` | `reception@stayflow.local` | `Reception123!` |
+```powershell
+dotnet user-secrets set "BootstrapAdmin:Email" "admin@stayflow.local" --project HotelReservation.Web
+dotnet user-secrets set "BootstrapAdmin:Password" "<STRONG_PASSWORD_MIN_12_CHARS>" --project HotelReservation.Web
+```
+
+Once an `Admin` account exists in the database, `DatabaseSeeder` never overwrites or resets it. Receptionist accounts are created by the administrator via `POST /api/gestion/employes` or the Admin UI.
 
 ---
 
