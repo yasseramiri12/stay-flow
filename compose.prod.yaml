@@ -1,0 +1,78 @@
+name: stayflow
+
+services:
+  stayflow-mysql:
+    image: mysql:8.0
+    container_name: stayflow-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-hotel_reservation}
+      MYSQL_USER: ${MYSQL_USER:-stayflow_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      TZ: UTC
+    volumes:
+      - stayflow_mysql_data:/var/lib/mysql
+      - ./Database/Scripts/001_InitialCreate.sql:/docker-entrypoint-initdb.d/001_InitialCreate.sql:ro
+    networks:
+      - stayflow_internal
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  stayflow-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/stayflow/}
+    image: stayflow-web:prod
+    container_name: stayflow-app
+    restart: unless-stopped
+    depends_on:
+      stayflow-mysql:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
+      ReverseProxy__PathBase: ${REVERSE_PROXY_PATH_BASE:-/stayflow}
+      ReverseProxy__UseHttpsRedirection: "false"
+      ConnectionStrings__DefaultConnection: "Server=stayflow-mysql;Port=3306;Database=${MYSQL_DATABASE:-hotel_reservation};User=${MYSQL_USER:-stayflow_app};Password=${MYSQL_PASSWORD:?MYSQL_PASSWORD is required};SslMode=None;AllowPublicKeyRetrieval=True;"
+      Jwt__Key: ${JWT_KEY:?JWT_KEY is required}
+      Jwt__Issuer: ${JWT_ISSUER:-StayFlow}
+      Jwt__Audience: ${JWT_AUDIENCE:-StayFlow.Api}
+      Jwt__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES:-120}
+      QrSecurity__SecretKey: ${QR_SECRET_KEY:?QR_SECRET_KEY is required}
+      BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BootstrapAdmin__Poste: ${BOOTSTRAP_ADMIN_POSTE:-Directeur}
+      BootstrapAdmin__SeedDefaultCatalog: ${BOOTSTRAP_SEED_CATALOG:-true}
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__EnableSsl: ${SMTP_ENABLE_SSL:-true}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__FromEmail: ${SMTP_FROM_EMAIL:-noreply@stayflow.ma}
+      Smtp__FromName: ${SMTP_FROM_NAME:-StayFlow Hotel}
+    networks:
+      - stayflow_internal
+      - stayflow_proxy
+
+volumes:
+  stayflow_mysql_data:
+    name: stayflow_mysql_data
+
+networks:
+  stayflow_internal:
+    name: stayflow_internal
+    driver: bridge
+    internal: true
+  stayflow_proxy:
+    name: stayflow_proxy
+    driver: bridge

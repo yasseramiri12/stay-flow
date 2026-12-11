@@ -6,5 +6,9 @@ obj/
 riderModule.iml
 /_ReSharper.Caches/
 .env
+.env.*
+!.env.example
+!frontend/.env.example
 *.user
 *.suo
+stayflow.zip
