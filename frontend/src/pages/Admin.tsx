@@ -1,49 +1,97 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { Plus } from 'lucide-react'
 import { useDashboard, usePricingRules, useRoomTypes, useUsers } from '../hooks/useData'
 import { apiFetch } from '../lib/api'
-import { formatDateFr, formatMad } from '../lib/format'
+import { formatDateFr, formatMad, toIsoDate } from '../lib/format'
+import { resolveRoomTypeImage } from '../lib/roomImages'
 import { showToast } from '../lib/toast'
 import { Badge, Button, PageHeading, Panel, PanelHeading, SearchInput, StateView } from '../components/ui'
-import type { TypeRegle } from '../types'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { DateInput, FormCard, FormField, FormGrid, Input, NumberInput, Select, SubmitButton } from '../components/FormKit'
+import type { RegleTarifaireDto, TypeChambreDto } from '../types'
+
+const employeSchema = z.object({
+  poste: z.string().trim().min(2, 'Le poste est obligatoire.'),
+  role: z.enum(['Receptionniste', 'Admin']),
+  email: z.string().email('Adresse e-mail invalide.'),
+  motDePasse: z.string().min(6, 'Le mot de passe doit contenir au moins 6 caractères.')
+})
+type EmployeValues = z.infer<typeof employeSchema>
+
+const roomTypeSchema = z.object({
+  nom: z.string().trim().min(2, 'Le nom est obligatoire.'),
+  description: z.string().trim().min(2, 'La description est obligatoire.'),
+  capacite: z.coerce.number().int().min(1, 'Capacité minimale : 1 personne.'),
+  prixBase: z.coerce.number().min(0, 'Le prix ne peut pas être négatif.'),
+  equipements: z.string().trim()
+})
+type RoomTypeInput = z.input<typeof roomTypeSchema>
+type RoomTypeValues = z.output<typeof roomTypeSchema>
+
+const ruleSchema = z
+  .object({
+    typeChambreId: z.string().uuid('Veuillez choisir un type de chambre.'),
+    nom: z.string().trim().min(2, 'Le nom de la règle est obligatoire.'),
+    type: z.enum(['Saisonniere', 'WeekEnd', 'DerniereMinute', 'Fidelite']),
+    coefficient: z.coerce.number().positive('Le coefficient doit être supérieur à zéro.'),
+    dateDebut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date de début invalide (jj/mm/aaaa).'),
+    dateFin: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date de fin invalide (jj/mm/aaaa).')
+  })
+  .refine(r => r.dateFin > r.dateDebut, {
+    path: ['dateFin'],
+    message: 'La date de fin doit être postérieure à la date de début.'
+  })
+type RuleInput = z.input<typeof ruleSchema>
+type RuleValues = z.output<typeof ruleSchema>
 
 export function Users() {
   const { data, state, reload } = useUsers()
   const [query, setQuery] = useState('')
-  const [poste, setPoste] = useState('')
-  const [role, setRole] = useState<'Receptionniste' | 'Admin'>('Receptionniste')
-  const [email, setEmail] = useState('')
-  const [motDePasse, setMotDePasse] = useState('')
+  const [pendingToggle, setPendingToggle] = useState<{
+    kind: 'client' | 'employe'
+    id: string
+    label: string
+    estActif: boolean
+  } | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const handleCreateEmploye = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const form = useForm<EmployeValues>({
+    resolver: zodResolver(employeSchema),
+    defaultValues: { poste: '', role: 'Receptionniste', email: '', motDePasse: '' }
+  })
+
+  const handleCreateEmploye = async (values: EmployeValues) => {
     await apiFetch('/gestion/employes', {
       method: 'POST',
       body: JSON.stringify({
-        poste,
-        role,
-        dateEmbauche: new Date().toISOString().slice(0, 10),
-        email,
-        motDePasse
+        ...values,
+        dateEmbauche: toIsoDate(new Date())
       })
     })
-    showToast(`Employé ${email} créé.`, 'success')
-    setPoste('')
-    setEmail('')
-    setMotDePasse('')
+    showToast(`Employé ${values.email} créé.`, 'success')
+    form.reset({ poste: '', role: 'Receptionniste', email: '', motDePasse: '' })
     reload()
   }
 
-  const toggleClient = async (id: string, estActif: boolean) => {
-    await apiFetch(`/gestion/clients/${id}/${estActif ? 'desactiver' : 'activer'}`, { method: 'POST' })
-    showToast(estActif ? 'Client désactivé.' : 'Client activé.', 'success')
-    reload()
-  }
-
-  const toggleEmploye = async (id: string, estActif: boolean) => {
-    await apiFetch(`/gestion/employes/${id}/${estActif ? 'desactiver' : 'activer'}`, { method: 'POST' })
-    showToast(estActif ? 'Employé désactivé.' : 'Employé activé.', 'success')
-    reload()
+  const confirmToggle = async () => {
+    if (!pendingToggle) return
+    setBusy(true)
+    try {
+      const segment = pendingToggle.kind === 'client' ? 'clients' : 'employes'
+      const action = pendingToggle.estActif ? 'desactiver' : 'activer'
+      await apiFetch(`/gestion/${segment}/${pendingToggle.id}/${action}`, { method: 'POST' })
+      showToast(
+        `${pendingToggle.kind === 'client' ? 'Client' : 'Employé'} ${pendingToggle.estActif ? 'désactivé' : 'activé'}.`,
+        'success'
+      )
+      setPendingToggle(null)
+      reload()
+    } finally {
+      setBusy(false)
+    }
   }
 
   const q = query.toLowerCase()
@@ -58,33 +106,32 @@ export function Users() {
         description="Gérez les employés et les comptes clients (activation/désactivation uniquement)."
       />
 
-      <Panel>
-        <PanelHeading title="Créer un employé" subtitle="Compte back-office (Admin ou Réceptionniste)" />
-        <form onSubmit={handleCreateEmploye} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <label>
-            Poste
-            <input required value={poste} onChange={e => setPoste(e.target.value)} placeholder="Réceptionniste" />
-          </label>
-          <label>
-            Rôle
-            <select value={role} onChange={e => setRole(e.target.value as 'Receptionniste' | 'Admin')}>
-              <option value="Receptionniste">Receptionniste</option>
-              <option value="Admin">Admin</option>
-            </select>
-          </label>
-          <label>
-            E-mail
-            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          </label>
-          <label>
-            Mot de passe
-            <input type="password" minLength={6} required value={motDePasse} onChange={e => setMotDePasse(e.target.value)} />
-          </label>
-          <Button type="submit">
-            <Plus size={15} /> Créer employé
-          </Button>
+      <FormCard title="Créer un employé" subtitle="Compte back-office (Admin ou Réceptionniste)">
+        <form onSubmit={form.handleSubmit(handleCreateEmploye)} noValidate>
+          <FormGrid columns={2}>
+            <FormField label="Poste" htmlFor="emp-poste" required error={form.formState.errors.poste?.message}>
+              <Input id="emp-poste" placeholder="Réceptionniste" hasError={!!form.formState.errors.poste} {...form.register('poste')} />
+            </FormField>
+            <FormField label="Rôle" htmlFor="emp-role" required error={form.formState.errors.role?.message}>
+              <Select id="emp-role" hasError={!!form.formState.errors.role} {...form.register('role')}>
+                <option value="Receptionniste">Receptionniste</option>
+                <option value="Admin">Admin</option>
+              </Select>
+            </FormField>
+            <FormField label="Adresse e-mail" htmlFor="emp-email" required error={form.formState.errors.email?.message}>
+              <Input id="emp-email" type="email" hasError={!!form.formState.errors.email} {...form.register('email')} />
+            </FormField>
+            <FormField label="Mot de passe" htmlFor="emp-pwd" required error={form.formState.errors.motDePasse?.message}>
+              <Input id="emp-pwd" type="password" hasError={!!form.formState.errors.motDePasse} {...form.register('motDePasse')} />
+            </FormField>
+          </FormGrid>
+          <div className="form-actions">
+            <SubmitButton loading={form.formState.isSubmitting}>
+              <Plus size={15} /> Créer l’employé
+            </SubmitButton>
+          </div>
         </form>
-      </Panel>
+      </FormCard>
 
       <Panel>
         <PanelHeading title="Employés & Clients" subtitle="Recherche par nom, poste ou e-mail" />
@@ -116,7 +163,12 @@ export function Users() {
                   </td>
                   <td>—</td>
                   <td>
-                    <Button variant="ghost" onClick={() => toggleEmploye(e.id, e.estActif)}>
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        setPendingToggle({ kind: 'employe', id: e.id, label: e.email, estActif: e.estActif })
+                      }
+                    >
                       {e.estActif ? 'Désactiver' : 'Activer'}
                     </Button>
                   </td>
@@ -136,7 +188,17 @@ export function Users() {
                   </td>
                   <td>{c.pointsFidelite.toLocaleString('fr-FR')}</td>
                   <td>
-                    <Button variant="ghost" onClick={() => toggleClient(c.id, c.estActif)}>
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        setPendingToggle({
+                          kind: 'client',
+                          id: c.id,
+                          label: `${c.prenom} ${c.nom}`,
+                          estActif: c.estActif
+                        })
+                      }
+                    >
                       {c.estActif ? 'Désactiver' : 'Activer'}
                     </Button>
                   </td>
@@ -146,34 +208,69 @@ export function Users() {
           </table>
         </div>
       </Panel>
+
+      <ConfirmDialog
+        open={!!pendingToggle}
+        title={pendingToggle?.estActif ? 'Désactiver ce compte ?' : 'Réactiver ce compte ?'}
+        message={
+          pendingToggle
+            ? `Confirmez-vous la ${pendingToggle.estActif ? 'désactivation' : 'réactivation'} du compte « ${pendingToggle.label} » ?`
+            : ''
+        }
+        confirmLabel={pendingToggle?.estActif ? 'Désactiver' : 'Activer'}
+        danger={!!pendingToggle?.estActif}
+        loading={busy}
+        onConfirm={confirmToggle}
+        onCancel={() => setPendingToggle(null)}
+      />
     </StateView>
   )
 }
 
 export function RoomTypes() {
   const { data, state, reload } = useRoomTypes()
-  const [nom, setNom] = useState('')
-  const [description, setDescription] = useState('')
-  const [capacite, setCapacite] = useState(2)
-  const [prixBase, setPrixBase] = useState(120)
-  const [equipements, setEquipements] = useState('WiFi, TV')
+  const [pendingDelete, setPendingDelete] = useState<TypeChambreDto | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const form = useForm<RoomTypeInput, unknown, RoomTypeValues>({
+    resolver: zodResolver(roomTypeSchema),
+    defaultValues: { nom: '', description: '', capacite: 2, prixBase: 120, equipements: 'WiFi, TV' }
+  })
+
+  const handleCreate = async (values: RoomTypeValues) => {
     await apiFetch('/gestion/types-chambre', {
       method: 'POST',
-      body: JSON.stringify({ nom, description, capacite, prixBase, equipements })
+      body: JSON.stringify(values)
     })
-    showToast(`Type '${nom}' créé.`, 'success')
-    setNom('')
-    setDescription('')
+    showToast(`Type « ${values.nom} » créé.`, 'success')
+    form.reset({ nom: '', description: '', capacite: 2, prixBase: 120, equipements: 'WiFi, TV' })
     reload()
   }
 
-  const handleDelete = async (id: string) => {
-    await apiFetch(`/gestion/types-chambre/${id}`, { method: 'DELETE' })
-    showToast('Type supprimé.', 'success')
-    reload()
+  const handleDelete = async () => {
+    if (!pendingDelete) return
+    setBusy(true)
+    try {
+      await apiFetch(`/gestion/types-chambre/${pendingDelete.id}`, {
+        method: 'DELETE',
+        silentError: true
+      })
+      showToast(`Type « ${pendingDelete.nom} » supprimé.`, 'success')
+      setPendingDelete(null)
+      reload()
+    } catch (err) {
+      const status = (err as { status?: number })?.status
+      const message =
+        status === 409 || status === 500
+          ? `Impossible de supprimer « ${pendingDelete.nom} » : ce type de chambre est actuellement utilisé.`
+          : err instanceof Error
+            ? err.message
+            : 'Suppression impossible.'
+      showToast(message, 'error')
+      setPendingDelete(null)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -184,39 +281,43 @@ export function RoomTypes() {
         description="Configurez vos catégories et tarifs de base."
       />
 
-      <Panel>
-        <PanelHeading title="Ajouter un type de chambre" />
-        <form onSubmit={handleCreate} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <label>
-            Nom
-            <input required value={nom} onChange={e => setNom(e.target.value)} />
-          </label>
-          <label>
-            Description
-            <input required value={description} onChange={e => setDescription(e.target.value)} />
-          </label>
-          <label>
-            Capacité
-            <input type="number" min={1} required value={capacite} onChange={e => setCapacite(Number(e.target.value))} />
-          </label>
-          <label>
-            Prix base (MAD)
-            <input type="number" min={0} step="0.01" required value={prixBase} onChange={e => setPrixBase(Number(e.target.value))} />
-          </label>
-          <label>
-            Équipements
-            <input value={equipements} onChange={e => setEquipements(e.target.value)} />
-          </label>
-          <Button type="submit">
-            <Plus size={15} /> Ajouter un type
-          </Button>
+      <FormCard title="Ajouter un type de chambre" subtitle="Définissez la capacité, le tarif de base et les équipements.">
+        <form onSubmit={form.handleSubmit(handleCreate)} noValidate>
+          <FormGrid columns={3}>
+            <FormField label="Nom" htmlFor="type-nom" required error={form.formState.errors.nom?.message}>
+              <Input id="type-nom" placeholder="Ex. Deluxe" hasError={!!form.formState.errors.nom} {...form.register('nom')} />
+            </FormField>
+            <FormField label="Capacité" htmlFor="type-cap" required error={form.formState.errors.capacite?.message}>
+              <NumberInput id="type-cap" min={1} hasError={!!form.formState.errors.capacite} {...form.register('capacite')} />
+            </FormField>
+            <FormField label="Prix de base (MAD)" htmlFor="type-prix" required error={form.formState.errors.prixBase?.message}>
+              <NumberInput
+                id="type-prix"
+                min={0}
+                step="0.01"
+                hasError={!!form.formState.errors.prixBase}
+                {...form.register('prixBase')}
+              />
+            </FormField>
+            <FormField label="Description" htmlFor="type-desc" required error={form.formState.errors.description?.message}>
+              <Input id="type-desc" placeholder="Vue jardin, lumineuse..." hasError={!!form.formState.errors.description} {...form.register('description')} />
+            </FormField>
+            <FormField label="Équipements" htmlFor="type-eq">
+              <Input id="type-eq" placeholder="WiFi, TV, Climatisation" {...form.register('equipements')} />
+            </FormField>
+          </FormGrid>
+          <div className="form-actions">
+            <SubmitButton loading={form.formState.isSubmitting}>
+              <Plus size={15} /> Ajouter un type
+            </SubmitButton>
+          </div>
         </form>
-      </Panel>
+      </FormCard>
 
       <div className="type-grid">
-        {data.map(room => (
+        {data.map((room, i) => (
           <Panel key={room.id} className="type-card">
-            <img src={room.images[0] || '/hotel-suite.png'} alt={room.nom} />
+            <img src={resolveRoomTypeImage(room.images, room.nom, i)} alt={room.nom} />
             <div>
               <div className="type-title">
                 <h2>{room.nom}</h2>
@@ -231,8 +332,8 @@ export function RoomTypes() {
                   {formatMad(room.prixBase)} <small>/ nuit</small>
                 </strong>
               </div>
-              <div style={{ marginTop: 10 }}>
-                <Button variant="ghost" onClick={() => handleDelete(room.id)}>
+              <div className="row-actions" style={{ marginTop: 12 }}>
+                <Button variant="ghost" onClick={() => setPendingDelete(room)}>
                   Supprimer
                 </Button>
               </div>
@@ -240,6 +341,20 @@ export function RoomTypes() {
           </Panel>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        title="Supprimer ce type de chambre ?"
+        message={
+          pendingDelete
+            ? `Confirmez-vous la suppression de « ${pendingDelete.nom} » ? La suppression est refusée si des chambres y sont rattachées.`
+            : ''
+        }
+        confirmLabel="Supprimer"
+        loading={busy}
+        onConfirm={handleDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </StateView>
   )
 }
@@ -247,128 +362,200 @@ export function RoomTypes() {
 export function Pricing() {
   const { data, state, reload } = usePricingRules()
   const { data: types } = useRoomTypes()
-  const [typeId, setTypeId] = useState('')
-  const [nom, setNom] = useState('')
-  const [typeRegle, setTypeRegle] = useState<TypeRegle>('Saisonniere')
-  const [coefficient, setCoefficient] = useState(1.2)
-  const [dateDebut, setDateDebut] = useState('')
-  const [dateFin, setDateFin] = useState('')
+  const [pendingDelete, setPendingDelete] = useState<RegleTarifaireDto | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const targetType = typeId || types[0]?.id
-    if (!targetType) return
-    await apiFetch(`/gestion/types-chambre/${targetType}/regles`, {
+  const today = new Date()
+  const nextMonth = new Date(today)
+  nextMonth.setMonth(nextMonth.getMonth() + 1)
+
+  const form = useForm<RuleInput, unknown, RuleValues>({
+    resolver: zodResolver(ruleSchema),
+    defaultValues: {
+      typeChambreId: '',
+      nom: '',
+      type: 'Saisonniere',
+      coefficient: 1.2,
+      dateDebut: toIsoDate(today),
+      dateFin: toIsoDate(nextMonth)
+    }
+  })
+
+  useEffect(() => {
+    if (types[0] && !form.getValues('typeChambreId')) {
+      form.setValue('typeChambreId', types[0].id)
+    }
+  }, [types, form])
+
+  const handleCreate = async (values: RuleValues) => {
+    await apiFetch(`/gestion/types-chambre/${values.typeChambreId}/regles`, {
       method: 'POST',
-      body: JSON.stringify({ nom, type: typeRegle, coefficient, dateDebut, dateFin })
+      body: JSON.stringify({
+        nom: values.nom,
+        type: values.type,
+        coefficient: values.coefficient,
+        dateDebut: values.dateDebut,
+        dateFin: values.dateFin
+      })
     })
-    showToast(`Règle '${nom}' ajoutée.`, 'success')
-    setNom('')
+    showToast(`Règle « ${values.nom} » ajoutée.`, 'success')
+    form.reset({
+      typeChambreId: values.typeChambreId,
+      nom: '',
+      type: 'Saisonniere',
+      coefficient: 1.2,
+      dateDebut: values.dateDebut,
+      dateFin: values.dateFin
+    })
     reload()
   }
 
-  const handleDelete = async (id: string) => {
-    await apiFetch(`/gestion/regles/${id}`, { method: 'DELETE' })
-    showToast('Règle supprimée.', 'success')
-    reload()
+  const handleDelete = async () => {
+    if (!pendingDelete) return
+    setBusy(true)
+    try {
+      await apiFetch(`/gestion/regles/${pendingDelete.id}`, { method: 'DELETE' })
+      showToast(`Règle « ${pendingDelete.nom} » supprimée.`, 'success')
+      setPendingDelete(null)
+      reload()
+    } catch {
+      setPendingDelete(null)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <StateView state={state} onRetry={reload}>
+    <StateView state={state === 'empty' ? 'ready' : state} onRetry={reload}>
       <PageHeading
         eyebrow="ADMINISTRATION"
         title="Tarification"
         description="Définissez les règles cumulatives par type de chambre."
       />
 
-      <Panel>
-        <PanelHeading title="Nouvelle règle tarifaire" />
-        <form onSubmit={handleCreate} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <label>
-            Type de chambre
-            <select value={typeId || types[0]?.id || ''} onChange={e => setTypeId(e.target.value)}>
-              {types.map(t => (
-                <option key={t.id} value={t.id}>
-                  {t.nom}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Nom
-            <input required value={nom} onChange={e => setNom(e.target.value)} />
-          </label>
-          <label>
-            Type
-            <select value={typeRegle} onChange={e => setTypeRegle(e.target.value as TypeRegle)}>
-              <option value="Saisonniere">Saisonniere</option>
-              <option value="WeekEnd">WeekEnd</option>
-              <option value="DerniereMinute">DerniereMinute</option>
-              <option value="Fidelite">Fidelite</option>
-            </select>
-          </label>
-          <label>
-            Coefficient
-            <input
-              type="number"
-              step="0.01"
-              min={0.01}
-              required
-              value={coefficient}
-              onChange={e => setCoefficient(Number(e.target.value))}
-            />
-          </label>
-          <label>
-            Début
-            <input type="date" required value={dateDebut} onChange={e => setDateDebut(e.target.value)} />
-          </label>
-          <label>
-            Fin
-            <input type="date" required value={dateFin} onChange={e => setDateFin(e.target.value)} />
-          </label>
-          <Button type="submit">
-            <Plus size={15} /> Ajouter
-          </Button>
+      <FormCard title="Nouvelle règle tarifaire" subtitle="Dates au format jj/mm/aaaa (envoyées en ISO 8601 à l’API).">
+        <form onSubmit={form.handleSubmit(handleCreate)} noValidate>
+          <FormGrid columns={3}>
+            <FormField label="Type de chambre" htmlFor="rule-type-chambre" required error={form.formState.errors.typeChambreId?.message}>
+              <Select id="rule-type-chambre" hasError={!!form.formState.errors.typeChambreId} {...form.register('typeChambreId')}>
+                <option value="">Sélectionner un type</option>
+                {types.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.nom}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Nom de la règle" htmlFor="rule-nom" required error={form.formState.errors.nom?.message}>
+              <Input id="rule-nom" placeholder="Ex. Haute Saison" hasError={!!form.formState.errors.nom} {...form.register('nom')} />
+            </FormField>
+            <FormField label="Catégorie" htmlFor="rule-cat" required error={form.formState.errors.type?.message}>
+              <Select id="rule-cat" hasError={!!form.formState.errors.type} {...form.register('type')}>
+                <option value="Saisonniere">Saisonniere</option>
+                <option value="WeekEnd">WeekEnd</option>
+                <option value="DerniereMinute">DerniereMinute</option>
+                <option value="Fidelite">Fidelite</option>
+              </Select>
+            </FormField>
+            <FormField label="Coefficient" htmlFor="rule-coef" required error={form.formState.errors.coefficient?.message}>
+              <NumberInput
+                id="rule-coef"
+                step="0.01"
+                min={0.01}
+                hasError={!!form.formState.errors.coefficient}
+                {...form.register('coefficient')}
+              />
+            </FormField>
+            <FormField label="Date de début" htmlFor="rule-debut" required error={form.formState.errors.dateDebut?.message}>
+              <Controller
+                control={form.control}
+                name="dateDebut"
+                render={({ field }) => (
+                  <DateInput
+                    id="rule-debut"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    hasError={!!form.formState.errors.dateDebut}
+                  />
+                )}
+              />
+            </FormField>
+            <FormField label="Date de fin" htmlFor="rule-fin" required error={form.formState.errors.dateFin?.message}>
+              <Controller
+                control={form.control}
+                name="dateFin"
+                render={({ field }) => (
+                  <DateInput
+                    id="rule-fin"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    hasError={!!form.formState.errors.dateFin}
+                  />
+                )}
+              />
+            </FormField>
+          </FormGrid>
+          <div className="form-actions">
+            <SubmitButton loading={form.formState.isSubmitting}>
+              <Plus size={15} /> Ajouter la règle
+            </SubmitButton>
+          </div>
         </form>
-      </Panel>
+      </FormCard>
 
       <Panel>
         <PanelHeading title="Règles tarifaires" subtitle={`${data.length} règle(s) configurée(s)`} />
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>RÈGLE</th>
-                <th>TYPE CHAMBRE</th>
-                <th>CATÉGORIE</th>
-                <th>PÉRIODE</th>
-                <th>COEFFICIENT</th>
-                <th>ACTION</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map(rule => (
-                <tr key={rule.id}>
-                  <td>
-                    <strong>{rule.nom}</strong>
-                  </td>
-                  <td>{types.find(t => t.id === rule.typeChambreId)?.nom || rule.typeChambreId.slice(0, 8)}</td>
-                  <td>{rule.type}</td>
-                  <td>
-                    {formatDateFr(rule.dateDebut)} → {formatDateFr(rule.dateFin)}
-                  </td>
-                  <td>× {rule.coefficient}</td>
-                  <td>
-                    <Button variant="ghost" onClick={() => handleDelete(rule.id)}>
-                      Supprimer
-                    </Button>
-                  </td>
+        {data.length === 0 ? (
+          <div className="inline-empty">Aucune règle tarifaire configurée.</div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>RÈGLE</th>
+                  <th>TYPE CHAMBRE</th>
+                  <th>CATÉGORIE</th>
+                  <th>PÉRIODE</th>
+                  <th>COEFFICIENT</th>
+                  <th>ACTION</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data.map(rule => (
+                  <tr key={rule.id}>
+                    <td>
+                      <strong>{rule.nom}</strong>
+                    </td>
+                    <td>{types.find(t => t.id === rule.typeChambreId)?.nom || rule.typeChambreId.slice(0, 8)}</td>
+                    <td>{rule.type}</td>
+                    <td>
+                      {formatDateFr(rule.dateDebut)} → {formatDateFr(rule.dateFin)}
+                    </td>
+                    <td>× {rule.coefficient}</td>
+                    <td>
+                      <Button variant="ghost" onClick={() => setPendingDelete(rule)}>
+                        Supprimer
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Panel>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        title="Supprimer cette règle tarifaire ?"
+        message={pendingDelete ? `Confirmez-vous la suppression de la règle « ${pendingDelete.nom} » ?` : ''}
+        confirmLabel="Supprimer"
+        loading={busy}
+        onConfirm={handleDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </StateView>
   )
 }

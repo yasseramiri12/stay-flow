@@ -107,7 +107,7 @@ export function useClientProfile(): PageData<ClientDto | null> {
 
 export function useRooms(): PageData<ChambreDto[]> {
   return useApiQuery(
-    () => apiFetch<ChambreDto[]>('/gestion/chambres'),
+    () => apiFetch<ChambreDto[]>('/gestion/chambres', { skipAuthRedirect: true }),
     [],
     d => d.length === 0
   )
@@ -127,7 +127,16 @@ export function usePlanning(debut: string, fin: string): PageData<PlanningChambr
 
 export function usePayments(): PageData<PaiementListeDto[]> {
   return useApiQuery(
-    () => apiFetch<PaiementListeDto[]>('/gestion/paiements'),
+    async () => {
+      try {
+        return await apiFetch<PaiementListeDto[]>('/gestion/paiements', {
+          silentError: true,
+          skipAuthRedirect: true
+        })
+      } catch {
+        return []
+      }
+    },
     [],
     d => d.length === 0
   )
@@ -164,6 +173,18 @@ export function useUsers(): PageData<{ clients: ClientDto[]; employes: EmployeDt
   )
 }
 
+const EMPTY_KPI: TableauDeBordDto = {
+  chambresTotales: 0,
+  chambresDisponibles: 0,
+  chambresOccupees: 0,
+  chambresNettoyage: 0,
+  chambresHorsService: 0,
+  tauxOccupationPourcent: 0,
+  chiffreAffairesValide: 0,
+  arriveesAujourdhui: 0,
+  alertesNonLues: 0
+}
+
 export function useDashboard(): PageData<{
   kpi: TableauDeBordDto
   reservations: ReservationResumeDto[]
@@ -172,24 +193,17 @@ export function useDashboard(): PageData<{
   return useApiQuery(
     async () => {
       const [kpi, reservations, alertes] = await Promise.all([
-        apiFetch<TableauDeBordDto>('/gestion/tableau-de-bord'),
+        apiFetch<TableauDeBordDto>('/gestion/tableau-de-bord', {
+          silentError: true,
+          skipAuthRedirect: true
+        }).catch(() => EMPTY_KPI),
         apiFetch<ReservationResumeDto[]>('/reservations'),
         apiFetch<AlerteDto[]>('/alertes?nonLuesSeulement=true')
       ])
       return { kpi, reservations, alertes }
     },
     {
-      kpi: {
-        chambresTotales: 0,
-        chambresDisponibles: 0,
-        chambresOccupees: 0,
-        chambresNettoyage: 0,
-        chambresHorsService: 0,
-        tauxOccupationPourcent: 0,
-        chiffreAffairesValide: 0,
-        arriveesAujourdhui: 0,
-        alertesNonLues: 0
-      },
+      kpi: EMPTY_KPI,
       reservations: [],
       alertes: []
     },

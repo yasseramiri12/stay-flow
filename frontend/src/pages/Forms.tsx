@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button, PageHeading, Panel, PanelHeading, statusBadge } from '../components/ui'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { DateInput, FormCard, FormField, FormGrid, Input, NumberInput, Select, SubmitButton } from '../components/FormKit'
 import { apiDownloadBlob, apiFetch } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { formatDateFr, formatMad } from '../lib/format'
+import { formatDateFr, formatMad, toIsoDate } from '../lib/format'
 import { showToast } from '../lib/toast'
 import type { AuthUser, ClientDto, ReservationDetailDto, ReservationResultatDto, TypeChambreDto } from '../types'
 
@@ -21,10 +23,25 @@ const registerSchema = z.object({
   prenom: z.string().trim().min(1, 'Le prénom est obligatoire.'),
   email: z.string().email('Veuillez saisir une adresse e-mail valide.'),
   motDePasse: z.string().min(6, 'Le mot de passe doit contenir au moins 6 caractères.'),
-  telephone: z.string(),
-  pays: z.string()
+  telephone: z.string().trim(),
+  pays: z.string().trim()
 })
 type RegisterValues = z.infer<typeof registerSchema>
+
+const staffReservationSchema = z
+  .object({
+    clientId: z.string().uuid('Veuillez sélectionner un client valide.'),
+    typeChambreId: z.string().uuid('Veuillez sélectionner un type de chambre.'),
+    dateArrivee: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date d’arrivée invalide (jj/mm/aaaa).'),
+    dateDepart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date de départ invalide (jj/mm/aaaa).'),
+    nbPersonnes: z.coerce.number().int().min(1, 'Au moins 1 personne.').max(10, 'Maximum 10 personnes.')
+  })
+  .refine(d => d.dateDepart > d.dateArrivee, {
+    path: ['dateDepart'],
+    message: 'La date de départ doit être après la date d’arrivée.'
+  })
+type StaffReservationInput = z.input<typeof staffReservationSchema>
+type StaffReservationValues = z.output<typeof staffReservationSchema>
 
 export function Login({ initialMode = 'login' }: { initialMode?: 'login' | 'register' }) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode)
@@ -34,15 +51,17 @@ export function Login({ initialMode = 'login' }: { initialMode?: 'login' | 'regi
   const loginForm = useForm<LoginValues>({ resolver: zodResolver(loginSchema) })
   const registerForm = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { telephone: '', pays: 'Maroc' }
+    defaultValues: { nom: '', prenom: '', email: '', motDePasse: '', telephone: '', pays: 'Maroc' }
   })
 
   const onLogin = async (values: LoginValues) => {
     const auth = await apiFetch<AuthUser>('/auth/login', {
       method: 'POST',
+      skipAuthRedirect: true,
       body: JSON.stringify(values)
     })
     setSession(auth)
+    loginForm.reset()
     showToast(`Bienvenue ${auth.nomComplet || auth.email}.`, 'success')
     navigate(auth.role === 'Client' ? '/client' : '/staff')
   }
@@ -50,9 +69,11 @@ export function Login({ initialMode = 'login' }: { initialMode?: 'login' | 'regi
   const onRegister = async (values: RegisterValues) => {
     const auth = await apiFetch<AuthUser>('/auth/register', {
       method: 'POST',
+      skipAuthRedirect: true,
       body: JSON.stringify(values)
     })
     setSession(auth)
+    registerForm.reset()
     showToast('Compte client créé avec succès.', 'success')
     navigate('/client')
   }
@@ -61,9 +82,23 @@ export function Login({ initialMode = 'login' }: { initialMode?: 'login' | 'regi
     <main className="public-page booking-page">
       <div className="public-page-heading">
         <span className="eyebrow">VOTRE ESPACE PERSONNEL</span>
-        <h1>{mode === 'login' ? <>Heureux de vous <em>retrouver.</em></> : <>Créer votre <em>compte.</em></>}</h1>
-        <p>{mode === 'login' ? 'Connectez-vous avec votre compte client ou personnel.' : 'Inscrivez-vous pour réserver en ligne.'}</p>
-        <div className="tabs" style={{ marginTop: 14 }}>
+        <h1>
+          {mode === 'login' ? (
+            <>
+              Heureux de vous <em>retrouver.</em>
+            </>
+          ) : (
+            <>
+              Créer votre <em>compte.</em>
+            </>
+          )}
+        </h1>
+        <p>
+          {mode === 'login'
+            ? 'Connectez-vous avec votre compte client ou personnel.'
+            : 'Inscrivez-vous pour réserver en ligne.'}
+        </p>
+        <div className="tabs auth-tabs">
           <button type="button" className={mode === 'login' ? 'selected' : ''} onClick={() => setMode('login')}>
             Connexion
           </button>
@@ -73,71 +108,87 @@ export function Login({ initialMode = 'login' }: { initialMode?: 'login' | 'regi
         </div>
       </div>
 
-      <Panel className="form-panel">
+      <FormCard className="auth-card">
         {mode === 'login' ? (
-          <form onSubmit={loginForm.handleSubmit(onLogin)}>
-            <div className="form-grid">
-              <label>
-                Adresse e-mail
-                <input type="email" {...loginForm.register('email')} aria-invalid={!!loginForm.formState.errors.email} />
-                <small role="alert">{loginForm.formState.errors.email?.message}</small>
-              </label>
-              <label>
-                Mot de passe
-                <input
-                  type="password"
-                  {...loginForm.register('motDePasse')}
-                  aria-invalid={!!loginForm.formState.errors.motDePasse}
+          <form onSubmit={loginForm.handleSubmit(onLogin)} noValidate>
+            <FormGrid columns={1}>
+              <FormField label="Adresse e-mail" htmlFor="login-email" required error={loginForm.formState.errors.email?.message}>
+                <Input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  hasError={!!loginForm.formState.errors.email}
+                  {...loginForm.register('email')}
                 />
-                <small role="alert">{loginForm.formState.errors.motDePasse?.message}</small>
-              </label>
-            </div>
+              </FormField>
+              <FormField
+                label="Mot de passe"
+                htmlFor="login-password"
+                required
+                error={loginForm.formState.errors.motDePasse?.message}
+              >
+                <Input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  hasError={!!loginForm.formState.errors.motDePasse}
+                  {...loginForm.register('motDePasse')}
+                />
+              </FormField>
+            </FormGrid>
             <div className="form-actions">
-              <Button type="submit" disabled={loginForm.formState.isSubmitting}>
-                {loginForm.formState.isSubmitting ? 'Connexion...' : 'Se connecter'}
-              </Button>
+              <SubmitButton loading={loginForm.formState.isSubmitting} loadingText="Connexion...">
+                Se connecter
+              </SubmitButton>
             </div>
           </form>
         ) : (
-          <form onSubmit={registerForm.handleSubmit(onRegister)}>
-            <div className="form-grid">
-              <label>
-                Prénom *
-                <input {...registerForm.register('prenom')} />
-                <small role="alert">{registerForm.formState.errors.prenom?.message}</small>
-              </label>
-              <label>
-                Nom *
-                <input {...registerForm.register('nom')} />
-                <small role="alert">{registerForm.formState.errors.nom?.message}</small>
-              </label>
-              <label>
-                Adresse e-mail *
-                <input type="email" {...registerForm.register('email')} />
-                <small role="alert">{registerForm.formState.errors.email?.message}</small>
-              </label>
-              <label>
-                Mot de passe *
-                <input type="password" {...registerForm.register('motDePasse')} />
-                <small role="alert">{registerForm.formState.errors.motDePasse?.message}</small>
-              </label>
-              <label>
-                Téléphone
-                <input {...registerForm.register('telephone')} />
-              </label>
-              <label>
-                Pays
-                <input {...registerForm.register('pays')} />
-              </label>
-            </div>
+          <form onSubmit={registerForm.handleSubmit(onRegister)} noValidate>
+            <FormGrid columns={2}>
+              <FormField label="Prénom" htmlFor="reg-prenom" required error={registerForm.formState.errors.prenom?.message}>
+                <Input id="reg-prenom" hasError={!!registerForm.formState.errors.prenom} {...registerForm.register('prenom')} />
+              </FormField>
+              <FormField label="Nom" htmlFor="reg-nom" required error={registerForm.formState.errors.nom?.message}>
+                <Input id="reg-nom" hasError={!!registerForm.formState.errors.nom} {...registerForm.register('nom')} />
+              </FormField>
+              <FormField label="Adresse e-mail" htmlFor="reg-email" required error={registerForm.formState.errors.email?.message}>
+                <Input
+                  id="reg-email"
+                  type="email"
+                  autoComplete="email"
+                  hasError={!!registerForm.formState.errors.email}
+                  {...registerForm.register('email')}
+                />
+              </FormField>
+              <FormField
+                label="Mot de passe"
+                htmlFor="reg-password"
+                required
+                error={registerForm.formState.errors.motDePasse?.message}
+              >
+                <Input
+                  id="reg-password"
+                  type="password"
+                  autoComplete="new-password"
+                  hasError={!!registerForm.formState.errors.motDePasse}
+                  {...registerForm.register('motDePasse')}
+                />
+              </FormField>
+              <FormField label="Téléphone" htmlFor="reg-tel">
+                <Input id="reg-tel" {...registerForm.register('telephone')} />
+              </FormField>
+              <FormField label="Pays" htmlFor="reg-pays">
+                <Input id="reg-pays" {...registerForm.register('pays')} />
+              </FormField>
+            </FormGrid>
             <div className="form-actions">
-              <Button type="submit" disabled={registerForm.formState.isSubmitting}>
-                {registerForm.formState.isSubmitting ? 'Création...' : 'Créer mon compte'}
-              </Button>
+              <SubmitButton loading={registerForm.formState.isSubmitting} loadingText="Création...">
+                Créer mon compte
+              </SubmitButton>
             </div>
           </form>
         )}
-      </Panel>
+      </FormCard>
     </main>
   )
 }
@@ -145,15 +196,27 @@ export function Login({ initialMode = 'login' }: { initialMode?: 'login' | 'regi
 export function ReservationForm() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [detail, setDetail] = useState<ReservationDetailDto | null>(null)
   const [types, setTypes] = useState<TypeChambreDto[]>([])
   const [clients, setClients] = useState<ClientDto[]>([])
-  const [clientId, setClientId] = useState('')
-  const [typeChambreId, setTypeChambreId] = useState('')
-  const [dateArrivee, setDateArrivee] = useState('')
-  const [dateDepart, setDateDepart] = useState('')
-  const [nbPersonnes, setNbPersonnes] = useState(2)
   const [busy, setBusy] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+
+  const today = new Date()
+  const tomorrow = new Date(today)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+
+  const form = useForm<StaffReservationInput, unknown, StaffReservationValues>({
+    resolver: zodResolver(staffReservationSchema),
+    defaultValues: {
+      clientId: '',
+      typeChambreId: '',
+      dateArrivee: toIsoDate(today),
+      dateDepart: toIsoDate(tomorrow),
+      nbPersonnes: 2
+    }
+  })
 
   const loadDetail = async (resId: string) => {
     const d = await apiFetch<ReservationDetailDto>(`/reservations/${resId}`)
@@ -166,30 +229,28 @@ export function ReservationForm() {
     } else {
       apiFetch<TypeChambreDto[]>('/types-chambre').then(t => {
         setTypes(t)
-        if (t[0]) setTypeChambreId(t[0].id)
+        if (t[0]) form.setValue('typeChambreId', t[0].id)
       })
-      apiFetch<ClientDto[]>('/gestion/clients', { silentError: true })
-        .then(c => {
-          setClients(c)
-          if (c[0]) setClientId(c[0].id)
-        })
-        .catch(() => {})
+      // /gestion/clients est réservé à Admin ; ne pas l'appeler pour Réceptionniste (évite 403)
+      if (user?.role === 'Admin') {
+        apiFetch<ClientDto[]>('/gestion/clients', { silentError: true, skipAuthRedirect: true })
+          .then(c => {
+            setClients(c)
+            if (c[0]) form.setValue('clientId', c[0].id)
+          })
+          .catch(() => {})
+      }
     }
-  }, [id])
+  }, [id, user?.role, form])
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      const res = await apiFetch<ReservationResultatDto>('/reservations', {
-        method: 'POST',
-        body: JSON.stringify({ clientId, typeChambreId, dateArrivee, dateDepart, nbPersonnes })
-      })
-      showToast(`Réservation ${res.reference} créée (chambre ${res.numeroChambre}).`, 'success')
-      navigate(`/staff/reservations/${res.reservationId}`)
-    } finally {
-      setBusy(false)
-    }
+  const handleCreate = async (values: StaffReservationValues) => {
+    const res = await apiFetch<ReservationResultatDto>('/reservations', {
+      method: 'POST',
+      body: JSON.stringify(values)
+    })
+    form.reset()
+    showToast(`Réservation ${res.reference} créée (chambre ${res.numeroChambre}).`, 'success')
+    navigate(`/staff/reservations/${res.reservationId}`)
   }
 
   const runAction = async (action: string, label: string) => {
@@ -201,10 +262,17 @@ export function ReservationForm() {
       await loadDetail(detail.id)
     } finally {
       setBusy(false)
+      setConfirmCancel(false)
     }
   }
 
   if (id && detail) {
+    const canConfirm = detail.statut === 'EnAttente'
+    const canCheckIn = detail.statut === 'Confirmee'
+    const canCheckOut = detail.statut === 'CheckIn' && detail.soldeRestant <= 0
+    const canCancel = detail.statut === 'EnAttente' || detail.statut === 'Confirmee'
+    const canPay = detail.statut !== 'Annulee' && detail.soldeRestant > 0
+
     return (
       <>
         <PageHeading
@@ -218,29 +286,56 @@ export function ReservationForm() {
             title="Synthèse & Actions"
             subtitle={`Total : ${formatMad(detail.montantTotal)} · Solde restant : ${formatMad(detail.soldeRestant)}`}
           />
-          <div className="form-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
-            <Button variant="secondary" disabled={busy} onClick={() => runAction('confirmer', 'Réservation confirmée.')}>
-              Confirmer
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => runAction('check-in', 'Check-in effectué.')}>
-              Check-in
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => runAction('check-out', 'Check-out effectué.')}>
-              Check-out
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => runAction('annuler', 'Réservation annulée.')}>
-              Annuler
-            </Button>
-            <Button
-              onClick={() => apiDownloadBlob(`/reservations/${detail.id}/bon`, `${detail.reference}.pdf`)}
-            >
-              Télécharger le bon PDF
-            </Button>
-            <Link to="/staff/reservations" className="button button-ghost">
-              Retour
-            </Link>
+          <div className="form-card-body">
+            <div className="form-actions form-actions-start" style={{ marginTop: 0 }}>
+              {canConfirm && (
+                <Button variant="secondary" disabled={busy} onClick={() => runAction('confirmer', 'Réservation confirmée.')}>
+                  Confirmer
+                </Button>
+              )}
+              {canCheckIn && (
+                <Button variant="secondary" disabled={busy} onClick={() => runAction('check-in', 'Check-in effectué.')}>
+                  Check-in
+                </Button>
+              )}
+              {canPay && (
+                <Button variant="secondary" onClick={() => navigate(`/staff/paiements?reservationId=${detail.id}`)}>
+                  Encaisser ({formatMad(detail.soldeRestant)})
+                </Button>
+              )}
+              {detail.statut === 'CheckIn' && (
+                <Button
+                  variant="secondary"
+                  disabled={busy || !canCheckOut}
+                  onClick={() => runAction('check-out', 'Check-out effectué.')}
+                >
+                  Check-out{detail.soldeRestant > 0 ? ' (solde dû)' : ''}
+                </Button>
+              )}
+              {canCancel && (
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirmCancel(true)}>
+                  Annuler
+                </Button>
+              )}
+              <Button onClick={() => apiDownloadBlob(`/reservations/${detail.id}/bon`, `${detail.reference}.pdf`)}>
+                Télécharger le bon PDF
+              </Button>
+              <Link to="/staff/reservations" className="button button-ghost">
+                Retour
+              </Link>
+            </div>
           </div>
         </Panel>
+
+        <ConfirmDialog
+          open={confirmCancel}
+          title="Annuler la réservation ?"
+          message={`La réservation ${detail.reference} sera annulée et les nuits associées seront libérées.`}
+          confirmLabel="Annuler la réservation"
+          loading={busy}
+          onConfirm={() => runAction('annuler', 'Réservation annulée.')}
+          onCancel={() => setConfirmCancel(false)}
+        />
       </>
     )
   }
@@ -252,64 +347,90 @@ export function ReservationForm() {
         title="Nouvelle réservation"
         description="Créez une réservation pour un client existant."
       />
-      <Panel className="form-panel">
-        <PanelHeading title="Détails du séjour" subtitle="Tous les champs requis sont validés par l’API." />
-        <form onSubmit={handleCreate}>
-          <div className="form-grid">
-            <label>
-              Client *
+      <FormCard title="Détails du séjour" subtitle="Les champs marqués * sont obligatoires.">
+        <form onSubmit={form.handleSubmit(handleCreate)} noValidate>
+          <FormGrid columns={2}>
+            <FormField label="Client" htmlFor="res-client" required error={form.formState.errors.clientId?.message}>
               {clients.length > 0 ? (
-                <select required value={clientId} onChange={e => setClientId(e.target.value)}>
+                <Select id="res-client" hasError={!!form.formState.errors.clientId} {...form.register('clientId')}>
+                  <option value="">Sélectionner un client</option>
                   {clients.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.prenom} {c.nom} ({c.email})
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
-                <input required placeholder="ID Client (Guid)" value={clientId} onChange={e => setClientId(e.target.value)} />
+                <Input
+                  id="res-client"
+                  placeholder="Identifiant client (UUID)"
+                  hasError={!!form.formState.errors.clientId}
+                  {...form.register('clientId')}
+                />
               )}
-            </label>
-            <label>
-              Type de chambre *
-              <select required value={typeChambreId} onChange={e => setTypeChambreId(e.target.value)}>
+            </FormField>
+
+            <FormField label="Type de chambre" htmlFor="res-type" required error={form.formState.errors.typeChambreId?.message}>
+              <Select id="res-type" hasError={!!form.formState.errors.typeChambreId} {...form.register('typeChambreId')}>
                 {types.map(t => (
                   <option key={t.id} value={t.id}>
                     {t.nom} · {formatMad(t.prixBase)} / nuit (max {t.capacite})
                   </option>
                 ))}
-              </select>
-            </label>
-            <label>
-              Date d’arrivée *
-              <input type="date" required value={dateArrivee} onChange={e => setDateArrivee(e.target.value)} />
-            </label>
-            <label>
-              Date de départ *
-              <input type="date" required value={dateDepart} onChange={e => setDateDepart(e.target.value)} />
-            </label>
-            <label>
-              Voyageurs *
-              <input
-                type="number"
+              </Select>
+            </FormField>
+
+            <FormField label="Date d’arrivée" htmlFor="res-arr" required error={form.formState.errors.dateArrivee?.message}>
+              <Controller
+                control={form.control}
+                name="dateArrivee"
+                render={({ field }) => (
+                  <DateInput
+                    id="res-arr"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    hasError={!!form.formState.errors.dateArrivee}
+                  />
+                )}
+              />
+            </FormField>
+
+            <FormField label="Date de départ" htmlFor="res-dep" required error={form.formState.errors.dateDepart?.message}>
+              <Controller
+                control={form.control}
+                name="dateDepart"
+                render={({ field }) => (
+                  <DateInput
+                    id="res-dep"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    hasError={!!form.formState.errors.dateDepart}
+                  />
+                )}
+              />
+            </FormField>
+
+            <FormField label="Voyageurs" htmlFor="res-pers" required error={form.formState.errors.nbPersonnes?.message}>
+              <NumberInput
+                id="res-pers"
                 min={1}
                 max={10}
-                required
-                value={nbPersonnes}
-                onChange={e => setNbPersonnes(Number(e.target.value))}
+                hasError={!!form.formState.errors.nbPersonnes}
+                {...form.register('nbPersonnes')}
               />
-            </label>
-          </div>
+            </FormField>
+          </FormGrid>
+
           <div className="form-actions">
             <Link to="/staff/reservations" className="button button-secondary">
               Annuler
             </Link>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Enregistrement...' : 'Enregistrer la réservation'}
-            </Button>
+            <SubmitButton loading={form.formState.isSubmitting}>Enregistrer la réservation</SubmitButton>
           </div>
         </form>
-      </Panel>
+      </FormCard>
     </>
   )
 }

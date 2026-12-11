@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Suite Signature">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2c4638"/>
+      <stop offset="100%" stop-color="#4e745e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg3)"/>
+  <rect x="70" y="70" width="660" height="280" rx="14" fill="#f7f8f5" opacity="0.14"/>
+  <rect x="140" y="235" width="520" height="140" rx="16" fill="#f9faf7"/>
+  <rect x="175" y="185" width="210" height="65" rx="12" fill="#dce8de"/>
+  <rect x="415" y="185" width="210" height="65" rx="12" fill="#dce8de"/>
+  <rect x="140" y="305" width="520" height="70" rx="10" fill="#385f4b"/>
+  <circle cx="400" cy="115" r="24" fill="#e8cfa0"/>
+  <rect x="0" y="400" width="800" height="100" fill="#20352a"/>
+  <text x="50" y="458" font-family="Georgia, serif" font-size="26" fill="#edf4ee">Suite Signature</text>
+</svg>

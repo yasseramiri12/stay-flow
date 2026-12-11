@@ -1,24 +1,41 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { ArrowRight, CalendarDays, Download, Gift, MapPin, Sparkles, XCircle } from 'lucide-react'
 import { useClientProfile, useMyReservations } from '../hooks/useData'
 import { apiDownloadBlob, apiFetch } from '../lib/api'
 import { formatDateFr, formatMad, nightsBetween } from '../lib/format'
 import { showToast } from '../lib/toast'
 import { Badge, Button, PageHeading, Panel, PanelHeading, StateView, statusBadge } from '../components/ui'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { FormCard, FormField, FormGrid, Input, SubmitButton } from '../components/FormKit'
+import type { ReservationResumeDto } from '../types'
+
+const profileSchema = z.object({
+  prenom: z.string().trim().min(1, 'Le prénom est obligatoire.'),
+  nom: z.string().trim().min(1, 'Le nom est obligatoire.'),
+  telephone: z.string().trim(),
+  pays: z.string().trim()
+})
+type ProfileValues = z.infer<typeof profileSchema>
 
 export function ClientHome() {
   const { data: reservations, state, reload } = useMyReservations()
   const { data: profile } = useClientProfile()
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [pendingCancel, setPendingCancel] = useState<ReservationResumeDto | null>(null)
 
   const upcoming = reservations.find(r => r.statut === 'Confirmee' || r.statut === 'EnAttente' || r.statut === 'CheckIn')
 
-  const handleCancel = async (id: string) => {
-    setBusyId(id)
+  const handleCancel = async () => {
+    if (!pendingCancel) return
+    setBusyId(pendingCancel.id)
     try {
-      await apiFetch(`/reservations/${id}/annuler`, { method: 'POST' })
-      showToast('Réservation annulée.', 'success')
+      await apiFetch(`/reservations/${pendingCancel.id}/annuler`, { method: 'POST' })
+      showToast(`Réservation ${pendingCancel.reference} annulée.`, 'success')
+      setPendingCancel(null)
       reload()
     } finally {
       setBusyId(null)
@@ -60,7 +77,7 @@ export function ClientHome() {
                   <strong>{nightsBetween(upcoming.dateArrivee, upcoming.dateDepart)} nuits</strong>
                 </span>
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="row-actions">
                 <Button
                   variant="secondary"
                   onClick={() => apiDownloadBlob(`/reservations/${upcoming.id}/bon`, `${upcoming.reference}.pdf`)}
@@ -68,7 +85,7 @@ export function ClientHome() {
                   <Download size={15} /> Bon PDF
                 </Button>
                 {(upcoming.statut === 'EnAttente' || upcoming.statut === 'Confirmee') && (
-                  <Button variant="ghost" disabled={busyId === upcoming.id} onClick={() => handleCancel(upcoming.id)}>
+                  <Button variant="ghost" disabled={busyId === upcoming.id} onClick={() => setPendingCancel(upcoming)}>
                     <XCircle size={15} /> Annuler
                   </Button>
                 )}
@@ -111,7 +128,7 @@ export function ClientHome() {
         <PanelHeading title="Toutes vos réservations" subtitle={`${reservations.length} réservation(s)`} />
         {reservations.map(r => (
           <div className="history-row" key={r.id}>
-            <CalendarDays size={19} />
+            <CalendarDays size={19} aria-hidden="true" />
             <div>
               <strong>{r.reference}</strong>
               <small>
@@ -121,7 +138,7 @@ export function ClientHome() {
             </div>
             {statusBadge(r.statut)}
             <strong>{formatMad(r.montantTotal)}</strong>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="row-actions">
               <Button
                 variant="secondary"
                 onClick={() => apiDownloadBlob(`/reservations/${r.id}/bon`, `${r.reference}.pdf`)}
@@ -129,7 +146,7 @@ export function ClientHome() {
                 <Download size={14} /> PDF
               </Button>
               {(r.statut === 'EnAttente' || r.statut === 'Confirmee') && (
-                <Button variant="ghost" disabled={busyId === r.id} onClick={() => handleCancel(r.id)}>
+                <Button variant="ghost" disabled={busyId === r.id} onClick={() => setPendingCancel(r)}>
                   Annuler
                 </Button>
               )}
@@ -137,6 +154,20 @@ export function ClientHome() {
           </div>
         ))}
       </Panel>
+
+      <ConfirmDialog
+        open={!!pendingCancel}
+        title="Annuler cette réservation ?"
+        message={
+          pendingCancel
+            ? `Confirmez-vous l’annulation de la réservation ${pendingCancel.reference} ? Cette action est irréversible.`
+            : ''
+        }
+        confirmLabel="Oui, annuler"
+        loading={!!busyId}
+        onConfirm={handleCancel}
+        onCancel={() => setPendingCancel(null)}
+      />
     </StateView>
   )
 }
@@ -186,71 +217,58 @@ export function Loyalty() {
 
 export function Profile() {
   const { data: profile, state, reload } = useClientProfile()
-  const [prenom, setPrenom] = useState('')
-  const [nom, setNom] = useState('')
-  const [telephone, setTelephone] = useState('')
-  const [pays, setPays] = useState('')
-  const [saving, setSaving] = useState(false)
+  const form = useForm<ProfileValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { prenom: '', nom: '', telephone: '', pays: '' }
+  })
 
   useEffect(() => {
     if (profile) {
-      setPrenom(profile.prenom)
-      setNom(profile.nom)
-      setTelephone(profile.telephone)
-      setPays(profile.pays)
-    }
-  }, [profile])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    try {
-      await apiFetch('/client/profil', {
-        method: 'PUT',
-        body: JSON.stringify({ nom, prenom, telephone, pays })
+      form.reset({
+        prenom: profile.prenom,
+        nom: profile.nom,
+        telephone: profile.telephone,
+        pays: profile.pays
       })
-      showToast('Profil mis à jour.', 'success')
-      reload()
-    } finally {
-      setSaving(false)
     }
+  }, [profile, form])
+
+  const onSubmit = async (values: ProfileValues) => {
+    await apiFetch('/client/profil', {
+      method: 'PUT',
+      body: JSON.stringify(values)
+    })
+    showToast('Profil mis à jour.', 'success')
+    reload()
   }
 
   return (
     <StateView state={state} onRetry={reload}>
       <PageHeading eyebrow="VOTRE ESPACE PERSONNEL" title="Mon profil" description="Gérez vos informations personnelles." />
-      <Panel className="form-panel">
-        <PanelHeading title="Informations personnelles" subtitle={profile?.email || ''} />
-        <form onSubmit={handleSubmit}>
-          <div className="form-grid">
-            <label>
-              Prénom
-              <input required value={prenom} onChange={e => setPrenom(e.target.value)} />
-            </label>
-            <label>
-              Nom
-              <input required value={nom} onChange={e => setNom(e.target.value)} />
-            </label>
-            <label>
-              Adresse e-mail
-              <input type="email" value={profile?.email || ''} disabled />
-            </label>
-            <label>
-              Téléphone
-              <input value={telephone} onChange={e => setTelephone(e.target.value)} />
-            </label>
-            <label>
-              Pays
-              <input value={pays} onChange={e => setPays(e.target.value)} />
-            </label>
-          </div>
+      <FormCard title="Informations personnelles" subtitle={profile?.email || ''} className="form-panel">
+        <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+          <FormGrid columns={2}>
+            <FormField label="Prénom" htmlFor="prof-prenom" required error={form.formState.errors.prenom?.message}>
+              <Input id="prof-prenom" hasError={!!form.formState.errors.prenom} {...form.register('prenom')} />
+            </FormField>
+            <FormField label="Nom" htmlFor="prof-nom" required error={form.formState.errors.nom?.message}>
+              <Input id="prof-nom" hasError={!!form.formState.errors.nom} {...form.register('nom')} />
+            </FormField>
+            <FormField label="Adresse e-mail" htmlFor="prof-email">
+              <Input id="prof-email" type="email" value={profile?.email || ''} disabled />
+            </FormField>
+            <FormField label="Téléphone" htmlFor="prof-tel">
+              <Input id="prof-tel" {...form.register('telephone')} />
+            </FormField>
+            <FormField label="Pays" htmlFor="prof-pays">
+              <Input id="prof-pays" {...form.register('pays')} />
+            </FormField>
+          </FormGrid>
           <div className="form-actions">
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Enregistrement...' : 'Enregistrer les modifications'}
-            </Button>
+            <SubmitButton loading={form.formState.isSubmitting}>Enregistrer les modifications</SubmitButton>
           </div>
         </form>
-      </Panel>
+      </FormCard>
     </StateView>
   )
 }

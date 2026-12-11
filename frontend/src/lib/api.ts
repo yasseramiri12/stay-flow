@@ -15,6 +15,7 @@ interface ProblemDetails {
   title?: string
   detail?: string
   status?: number
+  errors?: Record<string, string[]>
 }
 
 function buildUrl(path: string): string {
@@ -24,7 +25,7 @@ function buildUrl(path: string): string {
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { silentError?: boolean } = {}
+  options: RequestInit & { silentError?: boolean; skipAuthRedirect?: boolean } = {}
 ): Promise<T> {
   const token = getStoredToken()
   const headers = new Headers(options.headers)
@@ -41,9 +42,9 @@ export async function apiFetch<T>(
   if (response.status === 401) {
     clearSession()
     if (!options.silentError) {
-      showToast('Session expirée ou non authentifiée. Veuillez vous connecter.', 'error')
+      showToast('Session expirée ou identifiants invalides. Veuillez vous connecter.', 'error')
     }
-    if (window.location.pathname !== '/login') {
+    if (!options.skipAuthRedirect && window.location.pathname !== '/login') {
       window.location.assign('/login')
     }
     throw new ApiError(401, 'Non autorisé')
@@ -53,17 +54,25 @@ export async function apiFetch<T>(
     if (!options.silentError) {
       showToast('Accès refusé pour votre rôle.', 'error')
     }
-    if (window.location.pathname !== '/acces-refuse') {
+    if (!options.skipAuthRedirect && window.location.pathname !== '/acces-refuse') {
       window.location.assign('/acces-refuse')
     }
     throw new ApiError(403, 'Accès refusé')
   }
 
   if (!response.ok) {
-    let message = `Erreur HTTP ${response.status}`
+    let message =
+      response.status === 409
+        ? 'Opération impossible : cet élément est déjà utilisé ou en conflit.'
+        : `Erreur HTTP ${response.status}`
     try {
       const problem = (await response.json()) as ProblemDetails
-      message = problem.detail || problem.title || message
+      if (problem.errors) {
+        const firstErr = Object.values(problem.errors).flat()[0]
+        if (firstErr) message = firstErr
+      } else if (problem.detail || problem.title) {
+        message = problem.detail || problem.title || message
+      }
     } catch {
       // ignore non-JSON error body
     }
