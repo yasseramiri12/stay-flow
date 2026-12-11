@@ -2,6 +2,7 @@ using HotelReservation.Application.Exceptions;
 using HotelReservation.Application.Reservations;
 using HotelReservation.Domain.Entities;
 using HotelReservation.Domain.Enum;
+using HotelReservation.Infrastructure.Data;
 using HotelReservation.Tests.Infrastructure;
 
 namespace HotelReservation.Tests.Gestion;
@@ -9,15 +10,29 @@ namespace HotelReservation.Tests.Gestion;
 public class GestionServicesTests
 {
     [Fact]
-    public async Task DatabaseSeeder_EstIdempotent()
+    public async Task DatabaseSeeder_EstIdempotent_EtNeReinitialisePasUnAdminExistant()
     {
         var store = new FakeHotelStore();
-        var seeder = store.CreerSeeder();
+        var seeder1 = store.CreerSeeder(new AdminBootstrapOptions
+        {
+            Email = "admin@test.local",
+            Password = "InitialFakeTestPassword123!"
+        });
 
-        await seeder.SeedAsync();
-        await seeder.SeedAsync();
+        await seeder1.SeedAsync();
+        var initialHash = store.Employes.Single().MotDePasseHash;
 
-        Assert.Equal(2, store.Employes.Count);
+        // Un second démarrage (même avec un autre mot de passe bootstrap) ne doit ni recréer ni réinitialiser l'admin
+        var seeder2 = store.CreerSeeder(new AdminBootstrapOptions
+        {
+            Email = "other@test.local",
+            Password = "AnotherFakeTestPassword456!"
+        });
+        await seeder2.SeedAsync();
+
+        Assert.Single(store.Employes);
+        Assert.Equal("admin@test.local", store.Employes[0].Email);
+        Assert.Equal(initialHash, store.Employes[0].MotDePasseHash);
         Assert.Equal(3, store.TypesChambre.Count);
         Assert.Equal(6, store.Chambres.Count);
     }

@@ -17,27 +17,56 @@ using HotelReservation.Web.Middleware;
 using HotelReservation.Web.Services;
 using HotelReservation.Web.Workers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configuration (User Secrets / Environment Variables / appsettings.json)
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("La chaîne de connexion 'DefaultConnection' est manquante.");
+static bool IsPlaceholder(string? value) =>
+    string.IsNullOrWhiteSpace(value)
+    || value.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase)
+    || value.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase)
+    || value.Contains("YOUR_", StringComparison.OrdinalIgnoreCase);
 
-var qrSecretKey = builder.Configuration["QrSecurity:SecretKey"]
-    ?? throw new InvalidOperationException("La clé 'QrSecurity:SecretKey' est manquante.");
+// Configuration (Environment Variables / User Secrets / appsettings.json)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (IsPlaceholder(connectionString) && !builder.Environment.IsEnvironment("Testing"))
+{
+    // Note: WebApplicationFactory tests may replace repositories in memory without setting DefaultConnection.
+    connectionString ??= string.Empty;
+}
+
+var qrSecretKey = builder.Configuration["QrSecurity:SecretKey"];
+if (IsPlaceholder(qrSecretKey) || qrSecretKey!.Length < 16)
+    throw new InvalidOperationException("La clé 'QrSecurity:SecretKey' est manquante, invalide ou trop courte (minimum 16 caractères).");
 
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
-if (string.IsNullOrWhiteSpace(jwtOptions.Key) || jwtOptions.Key.Length < 32)
-    throw new InvalidOperationException("La clé 'Jwt:Key' doit contenir au moins 32 caractères.");
+if (IsPlaceholder(jwtOptions.Key) || jwtOptions.Key.Length < 32)
+    throw new InvalidOperationException("La clé 'Jwt:Key' est manquante, invalide ou trop courte (minimum 32 caractères).");
 
 var smtpOptions = builder.Configuration.GetSection("Smtp").Get<SmtpOptions>() ?? new SmtpOptions();
+var bootstrapAdminOptions = builder.Configuration.GetSection("BootstrapAdmin").Get<AdminBootstrapOptions>() ?? new AdminBootstrapOptions();
+
+// Reverse proxy headers (Nginx -> Kestrel HTTP)
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
+                             | ForwardedHeaders.XForwardedProto
+                             | ForwardedHeaders.XForwardedHost;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 // Infrastructure (ADO.NET, sécurité, messagerie, seeding)
-builder.Services.AddScoped(_ => new MySqlConnectionContext(connectionString));
+builder.Services.AddScoped(_ =>
+{
+    if (IsPlaceholder(connectionString))
+        throw new InvalidOperationException("La chaîne de connexion 'DefaultConnection' est manquante ou non configurée.");
+    return new MySqlConnectionContext(connectionString!);
+});
 builder.Services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<MySqlConnectionContext>());
 builder.Services.AddScoped<IClientRepository, ClientRepository>();
 builder.Services.AddScoped<IEmployeRepository, EmployeRepository>();
@@ -55,6 +84,7 @@ builder.Services.AddSingleton(smtpOptions);
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton(bootstrapAdminOptions);
 builder.Services.AddScoped<DatabaseSeeder>();
 
 // Services Application
@@ -88,6 +118,9 @@ builder.Services
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
+            RequireExpirationTime = true,
+            RequireSignedTokens = true,
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
             ValidIssuer = jwtOptions.Issuer,
             ValidAudience = jwtOptions.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
@@ -141,7 +174,7 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// Initialisation des données (Admin, Réceptionniste, Types, Chambres, Règles)
+// Initialisation des données (provisionnement admin initial + catalogue si vide)
 using (var scope = app.Services.CreateScope())
 {
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
@@ -152,8 +185,32 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        logger.LogWarning(ex, "Impossible d'exécuter DatabaseSeeder au démarrage (vérifiez la connexion MySQL).");
+        logger.LogWarning(ex, "Impossible d'exécuter DatabaseSeeder au démarrage (vérifiez la configuration ou la connexion MySQL).");
     }
+}
+
+app.UseForwardedHeaders();
+
+var rawPathBase = (builder.Configuration["ReverseProxy:PathBase"] ?? string.Empty).Trim();
+var normalizedPathBase = string.IsNullOrEmpty(rawPathBase) || rawPathBase == "/"
+    ? string.Empty
+    : "/" + rawPathBase.Trim('/');
+
+if (!string.IsNullOrEmpty(normalizedPathBase))
+{
+    // Rediriger /stayflow (sans slash final) vers /stayflow/ pour cohérence des URLs relatives et du routeur SPA
+    app.Use(async (context, next) =>
+    {
+        if (string.Equals(context.Request.Path.Value, normalizedPathBase, StringComparison.OrdinalIgnoreCase))
+        {
+            var target = $"{normalizedPathBase}/{context.Request.QueryString}";
+            context.Response.Redirect(target, permanent: false);
+            return;
+        }
+        await next();
+    });
+
+    app.UsePathBase(normalizedPathBase);
 }
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -163,26 +220,36 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(c =>
     {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "StayFlow HotelReservation API v1");
+        c.SwaggerEndpoint("v1/swagger.json", "StayFlow HotelReservation API v1");
     });
 }
-else
+
+if (builder.Configuration.GetValue("ReverseProxy:UseHttpsRedirection", false))
 {
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 var spaDir = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "app");
 if (Directory.Exists(spaDir))
 {
+    var spaProvider = new PhysicalFileProvider(spaDir);
     app.UseStaticFiles(new StaticFileOptions
     {
-        FileProvider = new PhysicalFileProvider(spaDir),
+        FileProvider = spaProvider,
         RequestPath = ""
     });
+
+    // En développement local sans PathBase, servir également /stayflow/* si le bundle de production est présent dans wwwroot/app
+    if (string.IsNullOrEmpty(normalizedPathBase))
+    {
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = spaProvider,
+            RequestPath = "/stayflow"
+        });
+    }
 }
 
 app.UseRouting();
@@ -190,6 +257,25 @@ app.UseRouting();
 app.UseCors("Front");
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/api/health", async (IServiceProvider sp, CancellationToken ct) =>
+{
+    // Si IUnitOfWork est implémenté par MySqlConnectionContext, vérifier réellement la connexion MySQL
+    var uow = sp.GetService<IUnitOfWork>();
+    if (uow is MySqlConnectionContext db)
+    {
+        try
+        {
+            await using var cmd = await db.CreateCommandAsync("SELECT 1", ct);
+            await cmd.ExecuteScalarAsync(ct);
+        }
+        catch
+        {
+            return Results.Json(new { status = "Unhealthy", database = "Unreachable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+    return Results.Ok(new { status = "Healthy", timestamp = DateTime.UtcNow });
+}).AllowAnonymous();
 
 app.MapControllers();
 app.MapControllerRoute(
@@ -205,8 +291,26 @@ if (File.Exists(spaIndex))
         if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/swagger"))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status404NotFound,
+                    Title = "Ressource introuvable",
+                    Detail = "Aucun point de terminaison ne correspond à cette URL.",
+                    Instance = context.Request.Path
+                },
+                options: null,
+                contentType: "application/problem+json");
             return;
         }
+
+        if (Path.HasExtension(context.Request.Path.Value))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        context.Response.Headers.CacheControl = "no-cache";
         context.Response.ContentType = "text/html; charset=utf-8";
         await context.Response.SendFileAsync(spaIndex);
     });

@@ -6,7 +6,9 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "https://localhost:7001" },
+    { "key": "baseUrl", "value": "http://localhost:5041" },
+    { "key": "adminEmail", "value": "admin@stayflow.local" },
+    { "key": "adminPassword", "value": "" },
     { "key": "token", "value": "" },
     { "key": "staffToken", "value": "" },
     { "key": "clientId", "value": "" },
@@ -53,7 +55,7 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@stayflow.local\",\n  \"motDePasse\": \"Admin123!\"\n}"
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"motDePasse\": \"{{adminPassword}}\"\n}"
             }
           }
         }

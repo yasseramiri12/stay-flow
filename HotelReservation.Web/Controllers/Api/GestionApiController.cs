@@ -9,7 +9,7 @@ namespace HotelReservation.Web.Controllers.Api;
 
 [ApiController]
 [Route("api/gestion")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Receptionniste,Admin")]
 public sealed class GestionApiController : ControllerBase
 {
     private readonly GestionTypesChambreService _types;
@@ -41,7 +41,6 @@ public sealed class GestionApiController : ControllerBase
     // --- Types de chambre & Règles tarifaires ---
 
     [HttpGet("types-chambre")]
-    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<List<TypeChambreDto>>> ListerTypes(CancellationToken ct)
     {
         var list = await _types.ListerAsync(ct);
@@ -51,6 +50,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("types-chambre")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<TypeChambreDto>> CreerType(
         [FromBody] CreerTypeChambreRequest req, CancellationToken ct)
     {
@@ -60,6 +60,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPut("types-chambre/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ModifierType(
         Guid id, [FromBody] ModifierTypeChambreRequest req, CancellationToken ct)
     {
@@ -68,6 +69,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpDelete("types-chambre/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> SupprimerType(Guid id, CancellationToken ct)
     {
         await _types.SupprimerAsync(id, ct);
@@ -75,7 +77,6 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpGet("regles")]
-    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<List<RegleTarifaireDto>>> ListerRegles(CancellationToken ct)
     {
         var types = await _types.ListerAsync(ct);
@@ -86,6 +87,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("types-chambre/{typeId:guid}/regles")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<RegleTarifaireDto>> AjouterRegle(
         Guid typeId, [FromBody] CreerRegleTarifaireRequest req, CancellationToken ct)
     {
@@ -95,6 +97,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPut("regles/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ModifierRegle(
         Guid id, [FromBody] ModifierRegleTarifaireRequest req, CancellationToken ct)
     {
@@ -103,6 +106,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpDelete("regles/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> SupprimerRegle(Guid id, CancellationToken ct)
     {
         await _types.SupprimerRegleAsync(id, ct);
@@ -112,7 +116,6 @@ public sealed class GestionApiController : ControllerBase
     // --- Chambres & Disponibilités ---
 
     [HttpGet("chambres")]
-    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<List<ChambreDto>>> ListerChambres(CancellationToken ct)
     {
         var list = await _chambres.ListerAsync(ct);
@@ -120,6 +123,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("chambres")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ChambreDto>> CreerChambre(
         [FromBody] CreerChambreRequest req, CancellationToken ct)
     {
@@ -128,6 +132,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPut("chambres/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ModifierChambre(
         Guid id, [FromBody] ModifierChambreRequest req, CancellationToken ct)
     {
@@ -136,6 +141,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("chambres/{id:guid}/disponible")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> MarquerDisponible(Guid id, CancellationToken ct)
     {
         await _chambres.MarquerDisponibleAsync(id, ct);
@@ -143,6 +149,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("chambres/{id:guid}/hors-service")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> MettreHorsService(Guid id, CancellationToken ct)
     {
         await _chambres.MettreHorsServiceAsync(id, ct);
@@ -150,6 +157,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("chambres/{id:guid}/bloquer-nuit")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> BloquerNuit(Guid id, [FromBody] NuitActionRequest req, CancellationToken ct)
     {
         await _chambres.BloquerNuitAsync(id, req.Date, ct);
@@ -157,6 +165,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("chambres/{id:guid}/debloquer-nuit")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DebloquerNuit(Guid id, [FromBody] NuitActionRequest req, CancellationToken ct)
     {
         await _chambres.DebloquerNuitAsync(id, req.Date, ct);
@@ -164,6 +173,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpDelete("chambres/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> SupprimerChambre(Guid id, CancellationToken ct)
     {
         await _chambres.SupprimerAsync(id, ct);
@@ -173,6 +183,7 @@ public sealed class GestionApiController : ControllerBase
     // --- Clients (activation / désactivation uniquement) ---
 
     [HttpGet("clients")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<ClientDto>>> ListerClients(CancellationToken ct)
     {
         var list = await _clients.ListerAsync(ct);
@@ -181,6 +192,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpGet("clients/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ClientDto>> ObtenirClient(Guid id, CancellationToken ct)
     {
         var c = await _clients.ObtenirAsync(id, ct);
@@ -188,6 +200,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPut("clients/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ModifierClient(Guid id, [FromBody] ModifierClientRequest req, CancellationToken ct)
     {
         await _clients.ModifierProfilAsync(id, req.Nom, req.Prenom, req.Telephone, req.Pays, ct);
@@ -195,6 +208,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("clients/{id:guid}/points")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> AjouterPoints(Guid id, [FromBody] AjouterPointsRequest req, CancellationToken ct)
     {
         await _clients.AjouterPointsFideliteAsync(id, req.Points, ct);
@@ -202,6 +216,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("clients/{id:guid}/activer")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ActiverClient(Guid id, CancellationToken ct)
     {
         await _clients.ActiverAsync(id, ct);
@@ -209,6 +224,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("clients/{id:guid}/desactiver")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DesactiverClient(Guid id, CancellationToken ct)
     {
         await _clients.DesactiverAsync(id, ct);
@@ -218,6 +234,7 @@ public sealed class GestionApiController : ControllerBase
     // --- Employés (activation / désactivation uniquement) ---
 
     [HttpGet("employes")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<EmployeDto>>> ListerEmployes(CancellationToken ct)
     {
         var list = await _employes.ListerAsync(ct);
@@ -226,6 +243,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpGet("employes/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<EmployeDto>> ObtenirEmploye(Guid id, CancellationToken ct)
     {
         var e = await _employes.ObtenirAsync(id, ct);
@@ -233,6 +251,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("employes")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<EmployeDto>> CreerEmploye([FromBody] CreerEmployeRequest req, CancellationToken ct)
     {
         var e = await _employes.CreerAsync(req.Poste, req.Role, req.DateEmbauche, req.Email, req.MotDePasse, ct);
@@ -241,6 +260,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPut("employes/{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ModifierEmploye(Guid id, [FromBody] ModifierEmployeRequest req, CancellationToken ct)
     {
         await _employes.ModifierAsync(id, req.Poste, req.Role, ct);
@@ -248,6 +268,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("employes/{id:guid}/activer")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ActiverEmploye(Guid id, CancellationToken ct)
     {
         await _employes.ActiverAsync(id, ct);
@@ -255,6 +276,7 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpPost("employes/{id:guid}/desactiver")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DesactiverEmploye(Guid id, CancellationToken ct)
     {
         await _employes.DesactiverAsync(id, ct);
@@ -264,7 +286,6 @@ public sealed class GestionApiController : ControllerBase
     // --- Paiements & Tableau de bord ---
 
     [HttpGet("paiements")]
-    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<List<PaiementListeDto>>> ListerPaiements(CancellationToken ct)
     {
         var reservations = await _reservations.RechercherAsync(ct: ct);
@@ -281,7 +302,6 @@ public sealed class GestionApiController : ControllerBase
     }
 
     [HttpGet("tableau-de-bord")]
-    [Authorize(Roles = "Receptionniste,Admin")]
     public async Task<ActionResult<TableauDeBordDto>> TableauDeBord(CancellationToken ct)
     {
         var dto = await _queries.ObtenirTableauDeBordAsync(ct: ct);
