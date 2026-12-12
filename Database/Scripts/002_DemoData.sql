@@ -66,12 +66,12 @@ SET @type_royale     = (SELECT `Id` FROM `TypesChambre` WHERE `Nom` = 'Suite Roy
 -- =============================================================================
 
 INSERT INTO `ImagesChambre` (`Id`, `Url`, `Ordre`, `TypeChambreId`)
-SELECT 'c4020001-7b10-4c9a-9a02-000000000001', '/rooms/standard.svg', 0, @type_standard
+SELECT 'c4020001-7b10-4c9a-9a02-000000000001', '/rooms/standard.png', 0, @type_standard
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `ImagesChambre` WHERE `TypeChambreId` = @type_standard AND `Ordre` = 0);
 
 INSERT INTO `ImagesChambre` (`Id`, `Url`, `Ordre`, `TypeChambreId`)
-SELECT 'c4020002-7b10-4c9a-9a02-000000000002', '/rooms/superieure.svg', 0, @type_superieure
+SELECT 'c4020002-7b10-4c9a-9a02-000000000002', '/rooms/superieure.png', 0, @type_superieure
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `ImagesChambre` WHERE `TypeChambreId` = @type_superieure AND `Ordre` = 0);
 
