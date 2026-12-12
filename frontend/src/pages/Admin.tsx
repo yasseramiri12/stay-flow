@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react'
 import { useDashboard, usePricingRules, useRoomTypes, useUsers } from '../hooks/useData'
 import { apiFetch } from '../lib/api'
 import { formatDateFr, formatMad, toIsoDate } from '../lib/format'
-import { resolveRoomTypeImage } from '../lib/roomImages'
+import { resolveRoomTypeFallbackImage, resolveRoomTypeImage } from '../lib/roomImages'
 import { showToast } from '../lib/toast'
 import { Badge, Button, PageHeading, Panel, PanelHeading, SearchInput, StateView } from '../components/ui'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -317,7 +317,14 @@ export function RoomTypes() {
       <div className="type-grid">
         {data.map((room, i) => (
           <Panel key={room.id} className="type-card">
-            <img src={resolveRoomTypeImage(room.images, room.nom, i)} alt={room.nom} />
+            <img
+              src={resolveRoomTypeImage(room.images, room.nom, i)}
+              alt={room.nom}
+              onError={e => {
+                const fb = resolveRoomTypeFallbackImage(room.nom, i)
+                if (!e.currentTarget.src.endsWith(fb)) e.currentTarget.src = fb
+              }}
+            />
             <div>
               <div className="type-title">
                 <h2>{room.nom}</h2>

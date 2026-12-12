@@ -8,7 +8,7 @@ import { useAvailability, useRoomTypes } from '../hooks/useData'
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDateFr, formatMad, nightsBetween, toIsoDate } from '../lib/format'
-import { resolveRoomTypeImage } from '../lib/roomImages'
+import { resolveRoomTypeFallbackImage, resolveRoomTypeImage } from '../lib/roomImages'
 import { showToast } from '../lib/toast'
 import { Button, StateView } from '../components/ui'
 import { DateInput, FormCard, FormField, FormGrid, Input, Select, SubmitButton } from '../components/FormKit'
@@ -127,7 +127,14 @@ export function Home() {
             {roomTypes.map((room, i) => (
               <Link to={`/chambres/${room.id}`} className="public-room" key={room.id}>
                 <div className={`public-room-image image-${i % 3}`}>
-                  <img src={resolveRoomTypeImage(room.images, room.nom, i)} alt={room.nom} />
+                  <img
+                    src={resolveRoomTypeImage(room.images, room.nom, i)}
+                    alt={room.nom}
+                    onError={e => {
+                      const fb = resolveRoomTypeFallbackImage(room.nom, i)
+                      if (!e.currentTarget.src.endsWith(fb)) e.currentTarget.src = fb
+                    }}
+                  />
                   <span>0{i + 1}</span>
                 </div>
                 <div className="room-card-info">
@@ -217,7 +224,14 @@ export function SearchRooms() {
               key={room.typeChambreId}
             >
               <div className={`public-room-image image-${i % 3}`}>
-                <img src={resolveRoomTypeImage(room.images, room.nom, i)} alt={room.nom} />
+                <img
+                  src={resolveRoomTypeImage(room.images, room.nom, i)}
+                  alt={room.nom}
+                  onError={e => {
+                    const fb = resolveRoomTypeFallbackImage(room.nom, i)
+                    if (!e.currentTarget.src.endsWith(fb)) e.currentTarget.src = fb
+                  }}
+                />
                 <span>{room.nbChambresDisponibles} dispo</span>
               </div>
               <div className="room-card-info">
@@ -277,6 +291,10 @@ export function RoomDetail() {
                 className="detail-image"
                 src={resolveRoomTypeImage(room.images, room.nom, Math.max(idx, 0))}
                 alt={room.nom}
+                onError={e => {
+                  const fb = resolveRoomTypeFallbackImage(room.nom, Math.max(idx, 0))
+                  if (!e.currentTarget.src.endsWith(fb)) e.currentTarget.src = fb
+                }}
               />
               <span className="eyebrow">UN ESPACE À VOUS</span>
               <h1>{room.nom}</h1>

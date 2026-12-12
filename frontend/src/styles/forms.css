@@ -360,8 +360,38 @@ td strong {
   background: #f4f7f4;
 }
 
+.public-room {
+  display: block;
+  min-width: 0;
+}
+
+.public-room-image {
+  width: 100%;
+  height: 230px;
+  background: var(--sage);
+}
+
 .public-room-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   object-position: center !important;
+}
+
+.public-room-image > span {
+  background: rgba(27, 43, 33, 0.62);
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-weight: 650;
+}
+
+.detail-image,
+.type-card img {
+  display: block;
+  width: 100%;
+  background: var(--sage);
+  object-fit: cover;
 }
 
 /* Responsive grids for 360px / 768px / 1280px */
