@@ -49,6 +49,19 @@ HotelReservation/
 
 ---
 
+## UML Diagrams
+
+### Domain & Pricing Class Diagram
+![StayFlow Class Diagram](docs/diagrams/class-diagram.jpg)
+
+### Use Case Diagram — Front-Office (React SPA + REST API)
+![StayFlow Front-Office Use Case Diagram](docs/diagrams/use-case-front-office.jpg)
+
+### Use Case Diagram — Back-Office (WPF Desktop & Web Admin)
+![StayFlow Back-Office Use Case Diagram](docs/diagrams/use-case-back-office.jpg)
+
+---
+
 ## Tech Stack
 
 | Layer / Project | Technologies |
